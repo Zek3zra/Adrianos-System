@@ -32,7 +32,7 @@ const PRODUCTS = [
         { size: '22oz', price: 85 }
     ]),
 
-    ...createSingleSizeProducts('Frappe', ['Blueberry Frappe', 'Choco Java Frappe', 'Cookies and Cream Frappe', 'Mango Frappe', 'Matcha Frappe', 'Strawberry Frappe', 'Vanilla Frappe'], '22oz', 145),
+    ...createSingleSizeProducts('Frappe', ['Blueberry Frappe',  'Choco Java Frappe',  'ube Frappe', 'Cookies and Cream Frappe', 'Mango Frappe', 'Matcha Frappe', 'Strawberry Frappe', 'Vanilla Frappe'], '22oz', 145),
     createProduct('Drinks Add Ons/Other Drinks', 'Thai Milk Tea', '22oz', 130, 'More To Enjoy / Add Ons', ''),
     createProduct('Drinks Add Ons/Other Drinks', 'Hot Chocolate', '8oz', 70, 'More To Enjoy / Add Ons', ''),
     createProduct('Drinks Add Ons/Other Drinks', 'Mineral Water', '', 25, 'More To Enjoy / Add Ons'),
