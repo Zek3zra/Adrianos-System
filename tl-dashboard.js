@@ -54,10 +54,13 @@ const PRODUCTS = [
     createProduct('Starters', 'Tuna Melt Quesadillas', '', 135, 'Quesadilla Spree'),
     createProduct('Starters', 'Hawaiian Quesadillas', '', 145, 'Quesadilla Spree'),
     createProduct('Starters', 'Chicken Quesadillas', '', 110, 'Quesadilla Spree'),
+    createProduct('Starters', 'Shawarma Wrap', 'Beef', 85, 'That’s A Wrap'),
+    createProduct('Starters', 'Shawarma Wrap', 'Pork', 80, 'That’s A Wrap'),
+    createProduct('Starters', 'Shawarma Wrap', 'Chicken', 75, 'That’s A Wrap'),
     createProduct('Starters', 'Vcut Con Nacho Fries', '', 135, 'Snack-Bar Remix'),
     createProduct('Starters', 'Vcut Con Nachos', '', 105, 'Snack-Bar Remix'),
     createProduct('Starters', 'Chippy Con Carne', 'Small', 60, 'Snack-Bar Remix'),
-    // Fish and Chips is intentionally not added yet because no price exists in the supplied product catalog.
+    createProduct('Starters', 'Fish and Chips', '', 135, 'Hunger Crushers'),
     createProduct('Starters', 'Chicken Tenders w/ Fries', '', 145, 'Hunger Crushers'),
     createProduct('Starters', 'Ramen', '', 135, 'Hunger Crushers'),
     createProduct('Starters', 'Shawarma Fries', '', 100, 'Fries and Nachos Series'),
@@ -70,16 +73,15 @@ const PRODUCTS = [
     createProduct('Starters', 'French Fries', 'Plain', 90),
     createProduct('Starters', 'Chicken Alfredo', '', 170, 'Hunger Crushers'),
     createProduct('Starters', 'Chippy Con Carne', 'Big', 90, 'Snack-Bar Remix'),
+
+
     // Sisig Platter is intentionally not added yet because no price exists in the supplied product catalog.
     createProduct('Starters', 'Chicken Skin', '', 160, 'Dip It Good'),
     createProduct('Starters', 'Lasagna', 'Pork', 180, 'Rice Meals'),
     createProduct('Starters', 'Lasagna', 'Beef', 200, 'Rice Meals'),
     createProduct('Starters', 'Beef Pho', '', 135, 'Hunger Crushers'),
 
-    // Existing Starter products not included in the requested ordering remain available after the requested list.
-    createProduct('Starters', 'Shawarma Wrap', 'Beef', 85, 'That’s A Wrap'),
-    createProduct('Starters', 'Shawarma Wrap', 'Pork', 80, 'That’s A Wrap'),
-    createProduct('Starters', 'Shawarma Wrap', 'Chicken', 75, 'That’s A Wrap'),
+  
 
     createProduct('Burgers', 'Cheese Burger', '', 145, 'Bun Intended'),
     createProduct('Burgers', 'Chicken Burger', '', 135, 'Bun Intended'),
