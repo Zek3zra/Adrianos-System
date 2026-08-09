@@ -31,6 +31,8 @@ const PRODUCTS = [
         { size: '16oz', price: 75 },
         { size: '22oz', price: 85 }
     ]),
+
+    ...createSingleSizeProducts('Frappe', ['Blueberry Frappe', 'Choco Java Frappe', 'Cookies and Cream Frappe', 'Mango Frappe', 'Matcha Frappe', 'Strawberry Frappe', 'Vanilla Frappe'], '22oz', 145),
     createProduct('Drinks Add Ons/Other Drinks', 'Thai Milk Tea', '22oz', 130, 'More To Enjoy / Add Ons', ''),
     createProduct('Drinks Add Ons/Other Drinks', 'Hot Chocolate', '8oz', 70, 'More To Enjoy / Add Ons', ''),
     createProduct('Drinks Add Ons/Other Drinks', 'Mineral Water', '', 25, 'More To Enjoy / Add Ons'),
@@ -62,6 +64,7 @@ const PRODUCTS = [
     createProduct('Starters', 'Chicken Skin', '', 160, 'Dip It Good'),
     createProduct('Starters', 'Chicken Tenders w/ Fries', '', 145, 'Hunger Crushers'),
     createProduct('Starters', 'Ramen', '', 135, 'Hunger Crushers'),
+    createProduct('Starters', 'Beef Pho', '', 135, 'Hunger Crushers'),
     createProduct('Starters', 'Chicken Alfredo', '', 170, 'Hunger Crushers'),
     createProduct('Starters', 'Vcut Con Nacho Fries', '', 135, 'Snack-Bar Remix'),
     createProduct('Starters', 'Vcut Con Nachos', '', 105, 'Snack-Bar Remix'),
@@ -107,7 +110,7 @@ const PRODUCTS = [
     createProduct('Pastries', 'Cream Cheese Flan', '', 180),
     createProduct('Pastries', 'Brownies', '', 80),
     createProduct('Pastries', 'Garlic Cheesy Bun', '', 80),
-    createProduct('Pastries', 'Muffins', '', 70),
+    createProduct('Pastries', 'Muffins', '', 70),   
 ];
 
 const productByKey = new Map(PRODUCTS.map(product => [product.key, product]));
