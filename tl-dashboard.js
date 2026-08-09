@@ -4,17 +4,17 @@ const TABLE_NAME = 'daily_product_orders';
 const PH_TIMEZONE = 'Asia/Manila';
 
 const PRODUCTS = [
-    ...createSizedProducts('Cold Brew', ['Caramel', 'Cream Cheese', 'French Vanilla', 'Hazelnut Mocha', 'Americano', 'Mocha', 'Salted Caramel', 'Spanish Latte'], [
+    ...createSizedProducts('Cold Brew', ['Spanish Latte', 'Caramel Macchiato', 'Salted Caramel', 'Mocha Latte', 'Hazelnut Mocha', 'Americano', 'Cream Cheese Latte', 'French Vanilla'], [
         { size: '16oz', price: 80 },
         { size: '22oz', price: 90 }
     ]),
-    ...createSingleSizeProducts('Premium Cold Brew', ['Salted Matcha', 'Adz Latte', 'Biscoff Latte', 'Dirty Matcha', 'Sea Salt Latte', 'Ube Latte', 'Vietnamese', 'Yema Affogato', 'Pistachio Cream Latte', 'Kape Palma'], '22oz', 125),
+    ...createSingleSizeProducts('Premium Cold Brew', ['Biscoff Latte', 'Ube Latte', 'Sea Salt Latte', 'Yema Affogato', 'Pistachio Cream Latte', 'Adz Latte', 'Salted Matcha', 'Vietnamese', 'Dirty Matcha', 'Kape Palma'], '22oz', 125),
 
-    ...createSizedProducts('Soda', ['Blueberry', 'Bubblegum', 'Grapes', 'Green Apple', 'Lychee', 'Strawberry', 'Watermelon'], [
+    ...createSizedProducts('Soda', ['Strawberry', 'Lychee', 'Blueberry', 'Bubblegum', 'Green Apple', 'Watermelon', 'Grapes'], [
         { size: '16oz', price: 65 },
         { size: '22oz', price: 75 }
     ]),
-    ...createSizedProducts('Fruit Tea', ['Blueberry', 'Bubblegum', 'Grapes', 'Green Apple', 'Lychee', 'Mixed Berries', 'Strawberry', 'Watermelon'], [
+    ...createSizedProducts('Fruit Tea', ['Strawberry', 'Lychee', 'Blueberry', 'Bubblegum', 'Grapes', 'Mixed Berries', 'Green Apple', 'Watermelon'], [
         { size: '16oz', price: 75 },
         { size: '22oz', price: 80 }
     ]),
@@ -44,39 +44,47 @@ const PRODUCTS = [
     createProduct('Drinks Add Ons/Other Drinks', 'Extra Single Shot Espresso', '', 25, 'More To Enjoy'),
     createProduct('Drinks Add Ons/Other Drinks', 'Extra Double Shot Espresso', '', 50, 'More To Enjoy'),
 
-    createProduct('Starters', 'French Fries', 'Plain', 90),
-    createProduct('Starters', 'French Fries', 'Sour Cream', 90, 'Fries and Nachos Series'),
-    createProduct('Starters', 'French Fries', 'BBQ', 90, 'Fries and Nachos Series'),
-    createProduct('Starters', 'French Fries', 'Cheese', 90, 'Fries and Nachos Series'),
-    createProduct('Starters', 'Nachos', '', 95, 'Fries and Nachos Series'),
+    // Starters display order requested by admin.
     createProduct('Starters', 'Nachos Fries', '', 155, 'Fries and Nachos Series'),
-    createProduct('Starters', 'Shawarma Fries', '', 100, 'Fries and Nachos Series'),
-    createProduct('Starters', 'Cheesy Fries', '', 100, 'Fries and Nachos Series'),
-    createProduct('Starters', 'Cheese Quesadillas', '', 105, 'Quesadilla Spree'),
-    createProduct('Starters', 'Chicken Quesadillas', '', 110, 'Quesadilla Spree'),
-    createProduct('Starters', 'Pork Quesadillas', '', 115, 'Quesadilla Spree'),
+    createProduct('Starters', 'Nachos', '', 95, 'Fries and Nachos Series'),
+    createProduct('Starters', 'Lumpia Shanghai', '', 135, 'Dip It Good'),
     createProduct('Starters', 'Beef Quesadillas', '', 125, 'Quesadilla Spree'),
+    createProduct('Starters', 'Pork Quesadillas', '', 115, 'Quesadilla Spree'),
+    createProduct('Starters', 'Cheese Quesadillas', '', 105, 'Quesadilla Spree'),
     createProduct('Starters', 'Tuna Melt Quesadillas', '', 135, 'Quesadilla Spree'),
     createProduct('Starters', 'Hawaiian Quesadillas', '', 145, 'Quesadilla Spree'),
-    createProduct('Starters', "Chips N' Dip", '', 125, 'Dip It Good'),
-    createProduct('Starters', 'Onion Rings', '', 145, 'Dip It Good'),
-    createProduct('Starters', 'Lumpia Shanghai', '', 135, 'Dip It Good'),
-    createProduct('Starters', 'Chicken Skin', '', 160, 'Dip It Good'),
-    createProduct('Starters', 'Chicken Tenders w/ Fries', '', 145, 'Hunger Crushers'),
-    createProduct('Starters', 'Ramen', '', 135, 'Hunger Crushers'),
-    createProduct('Starters', 'Beef Pho', '', 135, 'Hunger Crushers'),
-    createProduct('Starters', 'Chicken Alfredo', '', 170, 'Hunger Crushers'),
+    createProduct('Starters', 'Chicken Quesadillas', '', 110, 'Quesadilla Spree'),
     createProduct('Starters', 'Vcut Con Nacho Fries', '', 135, 'Snack-Bar Remix'),
     createProduct('Starters', 'Vcut Con Nachos', '', 105, 'Snack-Bar Remix'),
     createProduct('Starters', 'Chippy Con Carne', 'Small', 60, 'Snack-Bar Remix'),
+    // Fish and Chips is intentionally not added yet because no price exists in the supplied product catalog.
+    createProduct('Starters', 'Chicken Tenders w/ Fries', '', 145, 'Hunger Crushers'),
+    createProduct('Starters', 'Ramen', '', 135, 'Hunger Crushers'),
+    createProduct('Starters', 'Shawarma Fries', '', 100, 'Fries and Nachos Series'),
+    createProduct('Starters', 'Cheesy Fries', '', 100, 'Fries and Nachos Series'),
+    createProduct('Starters', "Chips N' Dip", '', 125, 'Dip It Good'),
+    createProduct('Starters', 'Onion Rings', '', 145, 'Dip It Good'),
+    createProduct('Starters', 'French Fries', 'BBQ', 90, 'Fries and Nachos Series'),
+    createProduct('Starters', 'French Fries', 'Cheese', 90, 'Fries and Nachos Series'),
+    createProduct('Starters', 'French Fries', 'Sour Cream', 90, 'Fries and Nachos Series'),
+    createProduct('Starters', 'French Fries', 'Plain', 90),
+    createProduct('Starters', 'Chicken Alfredo', '', 170, 'Hunger Crushers'),
     createProduct('Starters', 'Chippy Con Carne', 'Big', 90, 'Snack-Bar Remix'),
+    // Sisig Platter is intentionally not added yet because no price exists in the supplied product catalog.
+    createProduct('Starters', 'Chicken Skin', '', 160, 'Dip It Good'),
+    createProduct('Starters', 'Lasagna', 'Pork', 180, 'Rice Meals'),
+    createProduct('Starters', 'Lasagna', 'Beef', 200, 'Rice Meals'),
+    createProduct('Starters', 'Beef Pho', '', 135, 'Hunger Crushers'),
+
+    // Existing Starter products not included in the requested ordering remain available after the requested list.
+    createProduct('Starters', 'Shawarma Wrap', 'Beef', 85, 'That’s A Wrap'),
+    createProduct('Starters', 'Shawarma Wrap', 'Pork', 80, 'That’s A Wrap'),
+    createProduct('Starters', 'Shawarma Wrap', 'Chicken', 75, 'That’s A Wrap'),
 
     createProduct('Burgers', 'Cheese Burger', '', 145, 'Bun Intended'),
     createProduct('Burgers', 'Chicken Burger', '', 135, 'Bun Intended'),
     createProduct('Burgers', 'Smoked Grilled Burger', '', 150, 'Bun Intended'),
-    createProduct('Starters', 'Shawarma Wrap', 'Beef', 85, 'That’s A Wrap'),
-    createProduct('Starters', 'Shawarma Wrap', 'Pork', 80, 'That’s A Wrap'),
-    createProduct('Starters', 'Shawarma Wrap', 'Chicken', 75, 'That’s A Wrap'),
+
     createProduct('Add Ons', 'Steam Rice', '', 25),
     createProduct('Add Ons', 'Java Rice', '', 30),
     createProduct('Add Ons', 'Garlic Rice', '', 30),
@@ -85,23 +93,22 @@ const PRODUCTS = [
     createProduct('Add Ons', 'Sauce', '', 25),
     createProduct('Add Ons', 'Cheese', '', 25),
 
+    // Rice Meals display order requested by admin.
     createProduct('Rice Meals', 'Burger Steak', '', 165, 'Kanin-Get Enough'),
     createProduct('Rice Meals', 'Chicken Tenders', '', 155, 'Kanin-Get Enough'),
     createProduct('Rice Meals', 'Hungarian', '', 145, 'Kanin-Get Enough'),
     createProduct('Rice Meals', 'Fish Fillet', '', 155, 'Kanin-Get Enough'),
-    createProduct('Rice Meals', 'Liempo', '', 165, 'Kanin-Get Enough'),
-    createProduct('Rice Meals', 'Sisig', '', 145, 'Kanin-Get Enough'),
-    createProduct('Rice Meals', 'Backribs', '', 200, 'Kanin-Get Enough'),
-    createProduct('Rice Meals', 'Chicken Katsu Curry', '', 195, 'Kanin-Get Enough'),
-    createProduct('Rice Meals', 'Chicken Tonkatsu', '', 195),
-    createProduct('Starters', 'Lasagna', 'Pork', 180, 'Rice Meals'),
-    createProduct('Starters', 'Lasagna', 'Beef', 200, 'Rice Meals'),
-    createProduct('Rice Meals', 'Shawarma Rice', 'Chicken', 110, 'The Flavor Trip'),
-    createProduct('Rice Meals', 'Shawarma Rice', 'Pork', 115, 'The Flavor Trip'),
-    createProduct('Rice Meals', 'Shawarma Rice', 'Beef', 125, 'The Flavor Trip'),
-    createProduct('Rice Meals', 'Burrito', 'Chicken', 125, 'The Flavor Trip'),
     createProduct('Rice Meals', 'Burrito', 'Pork', 135, 'The Flavor Trip'),
     createProduct('Rice Meals', 'Burrito', 'Beef', 145, 'The Flavor Trip'),
+    createProduct('Rice Meals', 'Burrito', 'Chicken', 125, 'The Flavor Trip'),
+    createProduct('Rice Meals', 'Shawarma Rice', 'Pork', 115, 'The Flavor Trip'),
+    createProduct('Rice Meals', 'Shawarma Rice', 'Beef', 125, 'The Flavor Trip'),
+    createProduct('Rice Meals', 'Shawarma Rice', 'Chicken', 110, 'The Flavor Trip'),
+    createProduct('Rice Meals', 'Sisig', '', 145, 'Kanin-Get Enough'),
+    createProduct('Rice Meals', 'Liempo', '', 165, 'Kanin-Get Enough'),
+    createProduct('Rice Meals', 'Chicken Katsu Curry', '', 195, 'Kanin-Get Enough'),
+    createProduct('Rice Meals', 'Backribs', '', 200, 'Kanin-Get Enough'),
+    createProduct('Rice Meals', 'Chicken Tonkatsu', '', 195),
 
     createProduct('Pastries', 'Biscoff Cheesecake', '', 190),
     createProduct('Pastries', 'Blueberry Cheesecake', '', 190),
