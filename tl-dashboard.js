@@ -4,17 +4,17 @@ const TABLE_NAME = 'daily_product_orders';
 const PH_TIMEZONE = 'Asia/Manila';
 
 const PRODUCTS = [
-    ...createSizedProducts('Cold Brew', ['Spanish Latte', 'Caramel Macchiato', 'Salted Caramel', 'Mocha Latte', 'Hazelnut Mocha', 'Americano', 'Cream Cheese Latte', 'French Vanilla'], [
+    ...createSizedProducts('Cold Brew', ['Caramel', 'Cream Cheese', 'French Vanilla', 'Hazelnut Mocha', 'Americano', 'Mocha', 'Salted Caramel', 'Spanish Latte'], [
         { size: '16oz', price: 80 },
         { size: '22oz', price: 90 }
     ]),
-    ...createSingleSizeProducts('Premium Cold Brew', ['Biscoff Latte', 'Ube Latte', 'Sea Salt Latte', 'Yema Affogato', 'Pistachio Cream Latte', 'Adz Latte', 'Salted Matcha', 'Vietnamese', 'Dirty Matcha', 'Kape Palma'], '22oz', 125),
+    ...createSingleSizeProducts('Premium Cold Brew', ['Salted Matcha', 'Adz Latte', 'Biscoff Latte', 'Dirty Matcha', 'Sea Salt Latte', 'Ube Latte', 'Vietnamese', 'Yema Affogato', 'Pistachio Cream Latte', 'Kape Palma'], '22oz', 125),
 
-    ...createSizedProducts('Soda', ['Strawberry', 'Lychee', 'Blueberry', 'Bubblegum', 'Green Apple', 'Watermelon', 'Grapes'], [
+    ...createSizedProducts('Soda', ['Blueberry', 'Bubblegum', 'Grapes', 'Green Apple', 'Lychee', 'Strawberry', 'Watermelon'], [
         { size: '16oz', price: 65 },
         { size: '22oz', price: 75 }
     ]),
-    ...createSizedProducts('Fruit Tea', ['Strawberry', 'Lychee', 'Blueberry', 'Bubblegum', 'Grapes', 'Mixed Berries', 'Green Apple', 'Watermelon'], [
+    ...createSizedProducts('Fruit Tea', ['Blueberry', 'Bubblegum', 'Grapes', 'Green Apple', 'Lychee', 'Mixed Berries', 'Strawberry', 'Watermelon'], [
         { size: '16oz', price: 75 },
         { size: '22oz', price: 80 }
     ]),
