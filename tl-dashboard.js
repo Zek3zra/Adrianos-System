@@ -73,9 +73,6 @@ const PRODUCTS = [
     createProduct('Starters', 'French Fries', 'Plain', 90),
     createProduct('Starters', 'Chicken Alfredo', '', 170, 'Hunger Crushers'),
     createProduct('Starters', 'Chippy Con Carne', 'Big', 90, 'Snack-Bar Remix'),
-
-
-    // Sisig Platter is intentionally not added yet because no price exists in the supplied product catalog.
     createProduct('Starters', 'Chicken Skin', '', 160, 'Dip It Good'),
     createProduct('Starters', 'Lasagna', 'Pork', 180, 'Rice Meals'),
     createProduct('Starters', 'Lasagna', 'Beef', 200, 'Rice Meals'),
