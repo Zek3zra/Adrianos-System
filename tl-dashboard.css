@@ -728,3 +728,205 @@ body {
     .nav-brand h1 { font-size: 13px; }
     .nav-actions .btn { padding-inline: 6px; font-size: 9px; }
 }
+
+/* =========================================================
+   Week history editing + developer credit
+   Mobile-first controls for logging missed previous weeks.
+========================================================= */
+.developer-top-credit {
+    margin-top: 2px;
+    color: var(--coffee-medium);
+    font-size: 9px;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.week-history-card {
+    padding: 16px;
+    border-color: rgba(139, 94, 52, 0.28);
+    background: #fffdf9;
+}
+
+.week-history-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 14px;
+    padding-bottom: 13px;
+    margin-bottom: 13px;
+    border-bottom: 1px solid var(--border);
+}
+
+.week-history-heading h3 {
+    margin-top: 7px;
+    color: var(--coffee-dark);
+    font-size: 17px;
+    line-height: 1.25;
+}
+
+.week-history-heading p {
+    max-width: 620px;
+    margin-top: 4px;
+    color: var(--text-muted);
+    font-size: 12px;
+    line-height: 1.5;
+}
+
+.week-mode-badge {
+    display: inline-flex;
+    width: fit-content;
+    padding: 5px 9px;
+    border-radius: 999px;
+    background: var(--coffee-dark);
+    color: var(--white);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: .35px;
+    text-transform: uppercase;
+}
+
+.week-mode-badge.historical {
+    background: #9a5d21;
+}
+
+.selected-week-summary {
+    min-width: 220px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    background: var(--white);
+    text-align: right;
+}
+
+.selected-week-summary span {
+    display: block;
+    color: var(--text-muted);
+    font-size: 9px;
+    font-weight: 700;
+    text-transform: uppercase;
+}
+
+.selected-week-summary strong {
+    display: block;
+    margin-top: 3px;
+    color: var(--coffee-dark);
+    font-size: 13px;
+    line-height: 1.35;
+}
+
+.week-history-controls {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: end;
+    gap: 12px;
+}
+
+.week-date-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.week-date-field > span {
+    color: var(--coffee-dark);
+    font-size: 12px;
+    font-weight: 800;
+}
+
+.week-date-field input {
+    width: 100%;
+    min-height: 46px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--white);
+    color: var(--text-main);
+    font-size: 14px;
+    outline: none;
+}
+
+.week-date-field input:focus {
+    border-color: var(--coffee-medium);
+}
+
+.week-date-field small {
+    color: var(--text-muted);
+    font-size: 10px;
+    line-height: 1.4;
+}
+
+.week-history-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    min-width: 250px;
+}
+
+.week-load-btn {
+    border: 1px solid var(--coffee-dark);
+    background: var(--coffee-dark);
+    color: var(--white);
+}
+
+.week-load-btn:disabled,
+.week-history-actions .btn:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
+@media (max-width: 680px) {
+    .developer-top-credit {
+        font-size: 8px;
+        max-width: 128px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .week-history-card {
+        padding: 14px;
+    }
+
+    .week-history-heading {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .selected-week-summary {
+        width: 100%;
+        min-width: 0;
+        text-align: left;
+    }
+
+    .week-history-controls {
+        grid-template-columns: 1fr;
+    }
+
+    .week-history-actions {
+        min-width: 0;
+        width: 100%;
+    }
+
+    .week-history-actions .btn {
+        width: 100%;
+        min-height: 44px;
+        padding: 9px 8px;
+        font-size: 12px;
+    }
+}
+
+@media (max-width: 390px) {
+    .week-history-heading h3 {
+        font-size: 16px;
+    }
+
+    .week-history-actions {
+        grid-template-columns: 1fr;
+    }
+
+    .developer-top-credit {
+        max-width: 105px;
+        font-size: 7px;
+    }
+}
+

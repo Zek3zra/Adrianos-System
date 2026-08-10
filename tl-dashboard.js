@@ -134,6 +134,7 @@ let currentSearch = '';
 let saveTimers = new Map();
 let pendingSaveCount = 0;
 let weekChangeInProgress = false;
+let historicalWeekMode = false;
 
 const elements = {};
 
@@ -162,6 +163,8 @@ function bindElements() {
     elements.topItemsList = document.getElementById('topItemsList');
     elements.clearDayBtn = document.getElementById('clearDayBtn');
     elements.toast = document.getElementById('toast');
+    ensureDeveloperCredit();
+    ensureWeekHistoryControls();
     ensureCupUsagePanel();
 }
 
@@ -170,6 +173,13 @@ function bindEvents() {
     elements.logoutBtn.addEventListener('click', logout);
     elements.refreshBtn.addEventListener('click', refreshData);
     elements.clearDayBtn.addEventListener('click', clearWeekOrders);
+    elements.loadSelectedWeekBtn?.addEventListener('click', loadSelectedWeekFromControl);
+    elements.currentWeekBtn?.addEventListener('click', goToCurrentWeek);
+    elements.weekHistoryInput?.addEventListener('change', () => {
+        if (elements.weekHistoryInput.value) {
+            elements.weekHistoryInput.value = getPHWeekStartKey(elements.weekHistoryInput.value);
+        }
+    });
 
     elements.searchInput.addEventListener('input', event => {
         currentSearch = event.target.value.trim().toLowerCase();
@@ -223,6 +233,7 @@ async function initDashboard() {
     try {
         await loadCurrentUser();
         await loadBranch();
+        setupWeekHistoryControlState();
         setupCategories();
         updateHeaderTexts();
         await loadCurrentWeekOrders();
@@ -277,6 +288,181 @@ async function loadBranch() {
     if (!error && data) currentBranch = data;
 }
 
+
+function ensureDeveloperCredit() {
+    if (document.getElementById('developerTopCredit')) return;
+
+    const brandText = document.querySelector('.nav-brand > div');
+    if (!brandText) return;
+
+    const credit = document.createElement('div');
+    credit.id = 'developerTopCredit';
+    credit.className = 'developer-top-credit';
+    credit.textContent = 'Develop by Jerow Amelo';
+    brandText.appendChild(credit);
+}
+
+function ensureWeekHistoryControls() {
+    if (document.getElementById('weekHistoryCard')) {
+        elements.weekHistoryInput = document.getElementById('weekHistoryInput');
+        elements.loadSelectedWeekBtn = document.getElementById('loadSelectedWeekBtn');
+        elements.currentWeekBtn = document.getElementById('currentWeekBtn');
+        elements.weekModeBadge = document.getElementById('weekModeBadge');
+        elements.selectedWeekDisplay = document.getElementById('selectedWeekDisplay');
+        return;
+    }
+
+    const controlsCard = document.querySelector('.controls-card');
+    const dashboardContainer = document.querySelector('.dashboard-container');
+    if (!dashboardContainer) return;
+
+    const panel = document.createElement('section');
+    panel.id = 'weekHistoryCard';
+    panel.className = 'dashboard-card week-history-card';
+    panel.innerHTML = `
+        <div class="week-history-heading">
+            <div>
+                <span id="weekModeBadge" class="week-mode-badge">Current Week</span>
+                <h3>Choose Week to Edit</h3>
+                <p>Load a previous week to complete or correct inventory counts. Changes still save automatically to the selected week.</p>
+            </div>
+            <div class="selected-week-summary">
+                <span>Currently editing</span>
+                <strong id="selectedWeekDisplay">Loading...</strong>
+            </div>
+        </div>
+
+        <div class="week-history-controls">
+            <label class="week-date-field" for="weekHistoryInput">
+                <span>Select any date in the week</span>
+                <input type="date" id="weekHistoryInput">
+                <small>The system automatically uses that week's Monday as the inventory week.</small>
+            </label>
+            <div class="week-history-actions">
+                <button type="button" id="loadSelectedWeekBtn" class="btn week-load-btn">Load Week</button>
+                <button type="button" id="currentWeekBtn" class="btn outline-btn">Current Week</button>
+            </div>
+        </div>
+    `;
+
+    if (controlsCard) {
+        controlsCard.insertAdjacentElement('beforebegin', panel);
+    } else {
+        const summaryCard = dashboardContainer.querySelector('.summary-card');
+        if (summaryCard) summaryCard.insertAdjacentElement('afterend', panel);
+        else dashboardContainer.prepend(panel);
+    }
+
+    elements.weekHistoryInput = panel.querySelector('#weekHistoryInput');
+    elements.loadSelectedWeekBtn = panel.querySelector('#loadSelectedWeekBtn');
+    elements.currentWeekBtn = panel.querySelector('#currentWeekBtn');
+    elements.weekModeBadge = panel.querySelector('#weekModeBadge');
+    elements.selectedWeekDisplay = panel.querySelector('#selectedWeekDisplay');
+}
+
+function setupWeekHistoryControlState() {
+    ensureWeekHistoryControls();
+    if (!elements.weekHistoryInput) return;
+
+    elements.weekHistoryInput.max = getPHDateKey();
+    elements.weekHistoryInput.value = currentReportDate;
+    syncWeekHistoryControl();
+}
+
+function syncWeekHistoryControl() {
+    if (elements.weekHistoryInput) {
+        elements.weekHistoryInput.max = getPHDateKey();
+        elements.weekHistoryInput.value = currentReportDate;
+    }
+
+    if (elements.weekModeBadge) {
+        elements.weekModeBadge.textContent = historicalWeekMode ? 'Editing Previous Week' : 'Current Week';
+        elements.weekModeBadge.classList.toggle('historical', historicalWeekMode);
+    }
+
+    if (elements.selectedWeekDisplay) {
+        elements.selectedWeekDisplay.textContent = formatWeekRange(currentReportDate);
+    }
+}
+
+async function loadSelectedWeekFromControl() {
+    if (!elements.weekHistoryInput) return;
+
+    const rawDate = elements.weekHistoryInput.value;
+    if (!rawDate) {
+        showToast('Please select a date first.', 'error');
+        return;
+    }
+
+    const selectedWeek = getPHWeekStartKey(rawDate);
+    const latestWeek = getPHWeekStartKey();
+
+    if (selectedWeek > latestWeek) {
+        elements.weekHistoryInput.value = currentReportDate;
+        showToast('Future weeks cannot be edited.', 'error');
+        return;
+    }
+
+    await switchToReportWeek(selectedWeek);
+}
+
+async function goToCurrentWeek() {
+    await switchToReportWeek(getPHWeekStartKey());
+}
+
+async function switchToReportWeek(reportDate) {
+    if (weekChangeInProgress) return;
+
+    const normalizedWeek = getPHWeekStartKey(reportDate);
+    const latestWeek = getPHWeekStartKey();
+    if (normalizedWeek > latestWeek) {
+        showToast('Future weeks cannot be edited.', 'error');
+        return;
+    }
+
+    const previousReportDate = currentReportDate;
+    const previousHistoricalMode = historicalWeekMode;
+
+    weekChangeInProgress = true;
+    setWeekHistoryLoading(true);
+
+    try {
+        currentReportDate = normalizedWeek;
+        historicalWeekMode = currentReportDate !== latestWeek;
+        syncWeekHistoryControl();
+        updateHeaderTexts();
+        await loadCurrentWeekOrders();
+        renderProducts();
+        renderSummary();
+
+        showToast(
+            historicalWeekMode
+                ? `Loaded previous week: ${formatWeekRange(currentReportDate)}. You can update it now.`
+                : 'Current week loaded.',
+            'success'
+        );
+    } catch (error) {
+        currentReportDate = previousReportDate;
+        historicalWeekMode = previousHistoricalMode;
+        syncWeekHistoryControl();
+        updateHeaderTexts();
+        console.error('Week load failed:', error);
+        showToast(error.message || 'Could not load the selected week.', 'error');
+    } finally {
+        weekChangeInProgress = false;
+        setWeekHistoryLoading(false);
+    }
+}
+
+function setWeekHistoryLoading(isLoading) {
+    if (elements.loadSelectedWeekBtn) {
+        elements.loadSelectedWeekBtn.disabled = isLoading;
+        elements.loadSelectedWeekBtn.textContent = isLoading ? 'Loading...' : 'Load Week';
+    }
+    if (elements.currentWeekBtn) elements.currentWeekBtn.disabled = isLoading;
+    if (elements.weekHistoryInput) elements.weekHistoryInput.disabled = isLoading;
+}
+
 function setupCategories() {
     const categories = ['all', ...new Set(PRODUCTS.map(product => product.category))];
 
@@ -322,6 +508,9 @@ async function loadCurrentWeekOrders() {
 }
 
 async function handleWeekChangeIfNeeded(silent = false) {
+    // A manually selected historical week must stay selected while it is being edited.
+    if (historicalWeekMode) return false;
+
     const latestReportDate = getPHWeekStartKey();
 
     if (latestReportDate === currentReportDate) return false;
@@ -331,6 +520,7 @@ async function handleWeekChangeIfNeeded(silent = false) {
 
     try {
         currentReportDate = latestReportDate;
+        syncWeekHistoryControl();
         updateHeaderTexts();
         await loadCurrentWeekOrders();
         renderProducts();
@@ -355,12 +545,17 @@ async function refreshData() {
     elements.refreshBtn.textContent = 'Refreshing...';
 
     try {
-        currentReportDate = getPHWeekStartKey();
         updateHeaderTexts();
         await loadCurrentWeekOrders();
         renderProducts();
         renderSummary();
-        showToast('Weekly product tracker refreshed.', 'success');
+        syncWeekHistoryControl();
+        showToast(
+            historicalWeekMode
+                ? `Selected week refreshed: ${formatWeekRange(currentReportDate)}.`
+                : 'Weekly product tracker refreshed.',
+            'success'
+        );
     } catch (error) {
         console.error('Refresh failed:', error);
         showToast(error.message || 'Failed to refresh data.', 'error');
@@ -396,7 +591,7 @@ function renderProducts() {
                 </div>
 
                 <label class="quantity-field">
-                    <span>Orders this week</span>
+                    <span>Orders for selected week</span>
                     <input type="number" class="quantity-input" data-key="${escapeHTML(product.key)}" min="0" step="1" inputmode="numeric" pattern="[0-9]*" value="${count}" aria-label="${escapeHTML(product.name)} weekly order quantity">
                 </label>
             </article>
@@ -419,7 +614,7 @@ function renderSummary() {
         .slice(0, 10);
 
     if (!orderedItems.length) {
-        elements.topItemsList.innerHTML = '<div class="empty-state">No orders recorded yet for this week.</div>';
+        elements.topItemsList.innerHTML = `<div class="empty-state">No orders recorded yet for ${escapeHTML(formatWeekRange(currentReportDate))}.</div>`;
         return;
     }
 
@@ -579,7 +774,7 @@ async function persistQuantity(product, quantity, reportDate = currentReportDate
 async function clearWeekOrders() {
     await handleWeekChangeIfNeeded(true);
 
-    const confirmClear = confirm('Clear all product counts for this week? This cannot be undone.');
+    const confirmClear = confirm(`Clear all product counts for ${formatWeekRange(currentReportDate)}? This cannot be undone.`);
     if (!confirmClear) return;
 
     elements.clearDayBtn.disabled = true;
@@ -597,7 +792,7 @@ async function clearWeekOrders() {
         counts = new Map();
         renderProducts();
         renderSummary();
-        showToast('This week\'s counts cleared.', 'success');
+        showToast(`Counts cleared for ${formatWeekRange(currentReportDate)}.`, 'success');
     } catch (error) {
         console.error('Clear failed:', error);
         showToast('Failed to clear this week\'s counts.', 'error');
@@ -615,6 +810,14 @@ function updateHeaderTexts() {
     elements.todayText.textContent = formatWeekRange(currentReportDate);
     elements.leaderText.textContent = `Team Leader: ${leaderName}`;
     elements.branchText.textContent = `Branch: ${branchName}`;
+
+    if (elements.weekModeBadge) {
+        elements.weekModeBadge.textContent = historicalWeekMode ? 'Editing Previous Week' : 'Current Week';
+        elements.weekModeBadge.classList.toggle('historical', historicalWeekMode);
+    }
+    if (elements.selectedWeekDisplay) {
+        elements.selectedWeekDisplay.textContent = formatWeekRange(currentReportDate);
+    }
 
     updateClockTexts();
 }
