@@ -4,35 +4,37 @@ const TABLE_NAME = 'daily_product_orders';
 const PH_TIMEZONE = 'Asia/Manila';
 
 const PRODUCTS = [
-    ...createSizedProducts('Cold Brew', ['Spanish Latte', 'Caramel Macchiato', 'Salted Caramel', 'Mocha Latte', 'Hazelnut Mocha', 'Americano', 'Cream Cheese Latte', 'French Vanilla'], [
+    ...createSizedProducts('Cold Brew', ['Caramel', 'Cream Cheese Latte', 'French Vanilla', 'Hazelnut Mocha', 'Iced Americano', 'Mocha', 'Salted Caramel', 'Spanish Latte'], [
         { size: '16oz', price: 80 },
         { size: '22oz', price: 90 }
     ]),
-    ...createSingleSizeProducts('Premium Cold Brew', ['Biscoff Latte', 'Ube Latte', 'Sea Salt Latte', 'Yema Affogato', 'Pistachio Cream Latte', 'Adz Latte', 'Salted Matcha', 'Vietnamese', 'Dirty Matcha', 'Kape Palma'], '22oz', 125),
+    ...createSingleSizeProducts('Premium Cold Brew', ['Salted Matcha', 'Adz Latte', 'Biscoff Latte', 'Dirty Matcha', 'Sea Salt Latte', 'Ube Latte', 'Vietnamese', 'Yema Affogato', 'Pistachio Cream Latte', 'Kape Palma'], '22oz', 125),
 
-    ...createSizedProducts('Soda', ['Strawberry', 'Lychee', 'Blueberry', 'Bubblegum', 'Green Apple', 'Watermelon', 'Grapes'], [
+    ...createSizedProducts('Soda', ['Blueberry', 'Bubblegum', 'Grapes', 'Green Apple', 'Lychee', 'Strawberry', 'Watermelon'], [
         { size: '16oz', price: 65 },
         { size: '22oz', price: 75 }
     ]),
-    ...createSizedProducts('Fruit Tea', ['Strawberry', 'Lychee', 'Blueberry', 'Bubblegum', 'Grapes', 'Mixed Berries', 'Green Apple', 'Watermelon'], [
+    ...createSizedProducts('Fruit Tea', ['Blueberry', 'Bubblegum', 'Grapes', 'Green Apple', 'Lychee', 'Mixed Berries', 'Strawberry', 'Watermelon'], [
         { size: '16oz', price: 75 },
         { size: '22oz', price: 80 }
     ]),
 
-    ...createSizedProducts('Espresso Iced', ['Americano', 'Latte', 'Spanish Latte', 'Cream Cheese Latte', 'French Vanilla', 'Salted Caramel', 'Hazelnut Mocha', 'Mocha', 'Caramel'], [
+    ...createSizedProducts('Espresso Iced', ['Americano', 'Latte', 'Spanish Latte', 'Caramel', 'Salted Caramel', 'Mocha', 'French Vanilla', 'Cream Cheese Latte', 'Hazelnut Mocha'], [
         { size: '16oz', price: 120 },
         { size: '22oz', price: 130 }
     ]),
     ...createSingleSizeProducts('Espresso Hot', ['Americano', 'Cappuccino', 'Latte'], '8oz', 100),
-    ...createSingleSizeProducts('Premium Espresso', ['Biscoff Latte', 'Sea Salt Latte', 'Salted Matcha', 'Pistachio Cream Latte', 'Kape Palma', 'Dirty Matcha', 'Ube Latte', 'Adz Latte', 'Yema Affogato'], '22oz', 140),
 
-    ...createSingleSizeProducts('Premium Milk Based', ['Oreo', 'Matcha Milk', 'Strawberry Matcha', 'Pure Cocoa', 'Ube Milk', 'Biscoff Milk', 'Mango Graham'], '22oz', 125),
+    ...createSingleSizeProducts('Premium Espresso', ['Biscoff Latte', 'Sea Salt Latte', 'Salted Matcha', 'Adz Latte', 'Dirty Matcha', 'Ube Latte', 'Yema Affogato', 'Pistachio Cream Latte', 'Kape Palma', 'Espresso Sunrise'], '22oz', 140),
+
+    ...createSingleSizeProducts('Premium Milk Based', ['Oreo', 'Matcha Milk', 'Strawberry Matcha', 'Pure Cocoa', 'Biscoff Milk', 'Mango Graham', 'Ube Milk'], '22oz', 125),
     ...createSizedProducts('Milk Based', ['Blueberry', 'Strawberry', 'Mango'], [
         { size: '16oz', price: 75 },
         { size: '22oz', price: 85 }
     ]),
 
-    ...createSingleSizeProducts('Frappe', ['Blueberry Frappe',  'Choco Java Frappe',  'ube Frappe', 'Cookies and Cream Frappe', 'Mango Frappe', 'Matcha Frappe', 'Strawberry Frappe', 'Vanilla Frappe'], '22oz', 145),
+    ...createSingleSizeProducts('Frappe', ['Matcha Frappe',  'Vanilla Frappe',  'Ube Frappe', 'Strawberry Frappe', 'Mango Frappe', 'Blueberry Frappe', 'Cookies and Cream Frappe', 'Choco Java Frappe'], '22oz', 145),
+
     createProduct('Drinks Add Ons/Other Drinks', 'Thai Milk Tea', '22oz', 130, 'More To Enjoy / Add Ons', ''),
     createProduct('Drinks Add Ons/Other Drinks', 'Hot Chocolate', '8oz', 70, 'More To Enjoy / Add Ons', ''),
     createProduct('Drinks Add Ons/Other Drinks', 'Mineral Water', '', 25, 'More To Enjoy / Add Ons'),
@@ -91,6 +93,7 @@ const PRODUCTS = [
     createProduct('Add Ons', 'Egg', '', 25),
     createProduct('Add Ons', 'Sauce', '', 25),
     createProduct('Add Ons', 'Cheese', '', 25),
+     createProduct('Add Ons', 'Toasted Bread', '', 25),
 
     // Rice Meals display order requested by admin.
     createProduct('Rice Meals', 'Burger Steak', '', 165, 'Kanin-Get Enough'),
@@ -116,7 +119,8 @@ const PRODUCTS = [
     createProduct('Pastries', 'Cream Cheese Flan', '', 180),
     createProduct('Pastries', 'Brownies', '', 80),
     createProduct('Pastries', 'Garlic Cheesy Bun', '', 80),
-    createProduct('Pastries', 'Muffins', '', 70),   
+    createProduct('Pastries', 'Muffins', '', 70),
+    createProduct('Pastries', 'Cinnamon Roll', '', 85),     
 ];
 
 const productByKey = new Map(PRODUCTS.map(product => [product.key, product]));
