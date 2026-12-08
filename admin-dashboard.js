@@ -65,6 +65,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         ['whole_day', 'Opening to Closing'],
         ['day_off', 'Day Off']
     ];
+    const wholeDayShiftOptions = [
+        ['whole_day', 'Whole Day'],
+        ['day_off', 'Day Off']
+    ];
 
     const coffeeDark = [44, 30, 22];
     const coffeeMedium = [139, 94, 52];
@@ -172,8 +176,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         return branchName.includes('main store') || branchName === 'main' || branchName.includes('main branch');
     }
 
-    function hasDriverSchedule(branchId) {
+    function usesWholeDaySchedule(branchId) {
         return branchesList.find(branch => branch.id === branchId)?.whole_day_schedule === true;
+    }
+
+    function getBranchShiftOptions(branchId) {
+        return usesWholeDaySchedule(branchId) ? wholeDayShiftOptions : shiftOptions;
     }
 
     function normalizeWorkArea(value) {
@@ -206,6 +214,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         };
 
         return aliases[clean] ?? clean;
+    }
+
+    function getBranchShiftType(branchId, value) {
+        const shift = normalizeShiftType(value);
+        if (usesWholeDaySchedule(branchId) && ['opening', 'mid', 'closing'].includes(shift)) return 'whole_day';
+        return shift;
     }
 
     function workAreaLabel(value) {
@@ -516,8 +530,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
-    function makeScheduleShiftOptions(selected = '') {
-        return shiftOptions.map(([value, label]) =>
+    function makeScheduleShiftOptions(branchId, selected = '') {
+        return getBranchShiftOptions(branchId).map(([value, label]) =>
             `<option value="${value}" ${value === selected ? 'selected' : ''}>${label}</option>`
         ).join('');
     }
@@ -554,7 +568,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             const employees = usersList.filter(user => user.role !== 'admin' &&
                 (user.branch_id === branchId || hasMultipleBranchAssignment(user)));
 
-            const includeDrivers = Boolean(day) && hasDriverSchedule(branchId);
+            const includeDrivers = Boolean(day) && usesWholeDaySchedule(branchId);
             const [scheduleResult, driverResult] = await Promise.all([
                 employees.length ? supabase
                     .from('schedules')
@@ -605,11 +619,11 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         const { branchId, rows } = selection;
         const showWorkAreas = isMainStoreBranch(branchId);
-        dailyShiftBoard.innerHTML = shiftOptions.map(([shift, label]) => {
+        dailyShiftBoard.innerHTML = getBranchShiftOptions(branchId).map(([shift, label]) => {
             const title = shift === 'whole_day' ? 'Whole Day' : label;
             const assigned = currentScheduleEmployees.filter(employee => {
                 const row = rows.get(employee.id);
-                return row?.branch_id === branchId && normalizeShiftType(row.shift_type) === shift;
+                return row?.branch_id === branchId && getBranchShiftType(branchId, row.shift_type) === shift;
             });
             const assignedIds = new Set(assigned.map(employee => employee.id));
             const available = currentScheduleEmployees.filter(employee => !assignedIds.has(employee.id));
@@ -633,7 +647,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const choices = available.map(employee => {
                 const row = rows.get(employee.id);
-                const currentShift = row ? shiftOptions.find(([value]) => value === normalizeShiftType(row.shift_type))?.[1] : '';
+                const currentShift = row
+                    ? getBranchShiftOptions(row.branch_id).find(([value]) => value === getBranchShiftType(row.branch_id, row.shift_type))?.[1]
+                    : '';
                 const currentBranch = row?.branch_id && row.branch_id !== branchId ? ` · ${getBranchName(row.branch_id)}` : '';
                 const hint = currentShift ? `${currentShift}${currentBranch}` : '';
                 return `<label class="daily-staff-option">
@@ -690,7 +706,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const { branchId, day, rows } = selection;
         const form = event.target;
         const { shift, shiftLabel } = form.dataset;
-        if (!shiftOptions.some(([value]) => value === shift)) return;
+        if (!getBranchShiftOptions(branchId).some(([value]) => value === shift)) return;
         const employeeIds = [...form.querySelectorAll('input:checked')].map(input => input.value);
         if (!employeeIds.length) {
             setDailyScheduleStatus('Select at least one team member for this shift.', true);
@@ -845,7 +861,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     ? `Scheduled at ${getBranchName(scheduledDay.branch_id)}`
                     : '-';
 
-                const shiftValue = normalizeShiftType(existingShift ? existingShift.shift_type : '');
+                const shiftValue = getBranchShiftType(branchId, existingShift?.shift_type);
                 const workAreaValue = normalizeWorkArea(existingShift?.work_area);
                 const workAreaDisabled = !shiftValue || shiftValue === 'day_off';
 
@@ -854,7 +870,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         <div class="schedule-cell-controls">
                             <select class="table-select shift-select" data-emp-id="${escapeHTML(employee.id)}" data-day="${escapeHTML(day)}">
                                 <option value="" ${shiftValue === '' ? 'selected' : ''}>${escapeHTML(emptyShiftLabel)}</option>
-                                ${makeScheduleShiftOptions(shiftValue)}
+                                ${makeScheduleShiftOptions(branchId, shiftValue)}
                             </select>
                             ${mainStoreSelected ? `
                                 <select class="table-select work-area-select" data-emp-id="${escapeHTML(employee.id)}" data-day="${escapeHTML(day)}" ${workAreaDisabled ? 'disabled' : ''}>
@@ -1005,10 +1021,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     async function writeScheduleAssignment(branchId, employeeId, day, shiftType, workArea) {
-        shiftType = normalizeShiftType(shiftType);
+        shiftType = getBranchShiftType(branchId, shiftType);
         const normalizedArea = normalizeWorkArea(workArea) || null;
 
-        if (shiftType && !shiftOptions.some(([value]) => value === shiftType)) {
+        if (shiftType && !getBranchShiftOptions(branchId).some(([value]) => value === shiftType)) {
             const clientError = new Error(`Unsupported shift value before save: ${shiftType}`);
             clientError.code = 'CLIENT_SHIFT_VALUE';
             throw clientError;
@@ -1142,7 +1158,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 schedule.day_of_week === day;
         });
 
-        const shift = shiftLabel(row?.shift_type);
+        const shift = shiftLabel(getBranchShiftType(branch.id, row?.shift_type));
         const area = isMainStoreBranch(branch.id) ? workAreaLabel(row?.work_area) : '';
         return area && shift !== 'DAY OFF' && shift !== '-' ? `${shift}\n${area}` : shift;
     }
