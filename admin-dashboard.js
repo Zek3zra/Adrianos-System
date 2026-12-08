@@ -24,9 +24,20 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     const logoutBtn = document.getElementById('logoutBtn');
     const usersTableBody = document.getElementById('usersTableBody');
+    const scheduleViewSelect = document.getElementById('scheduleViewSelect');
+    const schedulePersonSelect = document.getElementById('schedulePersonSelect');
+    const employeeSchedulePanel = document.getElementById('employeeSchedulePanel');
+    const branchSchedulePanel = document.getElementById('branchSchedulePanel');
+    const scheduleControlsHint = document.getElementById('scheduleControlsHint');
     const scheduleBranchSelect = document.getElementById('scheduleBranchSelect');
     const scheduleTableBody = document.getElementById('scheduleTableBody');
     const scheduleDriverBody = document.getElementById('scheduleDriverBody');
+    const scheduleBatchPanel = document.getElementById('scheduleBatchPanel');
+    const scheduleBatchForm = document.getElementById('scheduleBatchForm');
+    const scheduleBatchDay = document.getElementById('scheduleBatchDay');
+    const scheduleBatchShift = document.getElementById('scheduleBatchShift');
+    const scheduleBatchPeople = document.getElementById('scheduleBatchPeople');
+    const scheduleBatchStatus = document.getElementById('scheduleBatchStatus');
     const exportPdfBtn = document.getElementById('exportPdfBtn');
     const exportStaffBtn = document.getElementById('exportStaffBtn');
     const profileModal = document.getElementById('profileModal');
@@ -51,7 +62,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     let adminExpenseSummaryRows = [];
     let adminCashAdvanceSummaryRows = [];
     const pendingDriverSaves = new Set();
+    const pendingScheduleSaves = new Set();
     const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+    const weekdayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const shiftOptions = [
+        ['opening', 'Opening'],
+        ['mid', 'Mid (10 AM)'],
+        ['closing', 'Closing'],
+        ['whole_day', 'Opening to Closing'],
+        ['day_off', 'Day Off']
+    ];
 
     const coffeeDark = [44, 30, 22];
     const coffeeMedium = [139, 94, 52];
@@ -67,7 +87,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         ensureAdminCashAdvanceSummaryPanel();
         await loadAdminCashAdvanceSummary();
 
+        scheduleViewSelect.addEventListener('change', switchScheduleView);
+        schedulePersonSelect.addEventListener('change', reloadEmployeeSchedule);
         scheduleBranchSelect.addEventListener('change', reloadSchedule);
+        daysOfWeek.forEach((day, index) => scheduleBatchDay.add(new Option(weekdayNames[index], day)));
+        scheduleBatchShift.insertAdjacentHTML('beforeend', makeScheduleShiftOptions());
+        scheduleBatchForm.addEventListener('submit', assignBulkSchedule);
+        await switchScheduleView();
 
         [staffSearchInput, staffRoleFilterSelect, staffBranchFilterSelect].forEach(element => {
             if (!element) return;
@@ -153,7 +179,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         return branchName.includes('main store') || branchName === 'main' || branchName.includes('main branch');
     }
 
-    function usesWholeDaySchedule(branchId) {
+    function hasDriverSchedule(branchId) {
         return branchesList.find(branch => branch.id === branchId)?.whole_day_schedule === true;
     }
 
@@ -286,10 +312,32 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             usersList = users || [];
             renderUsersTable();
+            populateSchedulePeople();
         } catch (error) {
             console.error('Error loading users:', JSON.stringify(error, null, 2));
             usersTableBody.innerHTML = '<tr><td colspan="5" class="loading-text error-text">Failed to load staff data.</td></tr>';
         }
+    }
+
+    async function saveStaffBranchAssignment(user, assignment) {
+        const update = assignment === MULTIPLE_BRANCH_ASSIGNMENT
+            ? { multiple_branch: true }
+            : { branch_id: assignment || null };
+        if (assignment !== MULTIPLE_BRANCH_ASSIGNMENT && hasMultipleBranchAssignment(user)) {
+            update.multiple_branch = false;
+        }
+
+        const { error } = await supabase
+            .from('profiles')
+            .update(update)
+            .eq('id', user.id)
+            .select('id')
+            .single();
+
+        if (error) throw error;
+
+        Object.assign(user, update);
+        renderUsersTable();
     }
 
     function renderUsersTable() {
@@ -374,8 +422,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                     targetUser.role = newRole;
                     renderUsersTable();
+                    populateSchedulePeople();
 
-                    if (scheduleBranchSelect.value) await reloadSchedule();
+                    await reloadSelectedSchedule();
                 } catch (error) {
                     console.error('Role update failed:', JSON.stringify(error, null, 2));
                     alert('Failed to update role. Please try again.');
@@ -390,29 +439,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 const targetUser = usersList.find(user => user.id === userId);
                 if (!targetUser) return;
 
-                const assignment = event.target.value;
-                const update = assignment === MULTIPLE_BRANCH_ASSIGNMENT
-                    ? { multiple_branch: true }
-                    : { branch_id: assignment || null };
-                if (assignment !== MULTIPLE_BRANCH_ASSIGNMENT && hasMultipleBranchAssignment(targetUser)) {
-                    update.multiple_branch = false;
-                }
-
                 select.disabled = true;
                 try {
-                    const { error } = await supabase
-                        .from('profiles')
-                        .update(update)
-                        .eq('id', userId)
-                        .select('id')
-                        .single();
-
-                    if (error) throw error;
-
-                    Object.assign(targetUser, update);
-                    renderUsersTable();
-
-                    if (scheduleBranchSelect.value) await reloadSchedule();
+                    await saveStaffBranchAssignment(targetUser, select.value);
+                    await reloadSelectedSchedule();
                 } catch (error) {
                     console.error('Branch update failed:', JSON.stringify(error, null, 2));
                     alert('Failed to update branch assignment. Please try again.');
@@ -450,7 +480,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                     alert('Employee record deleted.');
                     await fetchUsers();
-                    await reloadSchedule();
+                    await reloadSelectedSchedule();
                 } catch (error) {
                     console.error('Delete failed:', JSON.stringify(error, null, 2));
                     alert('Failed to delete employee. This employee may still have related records.');
@@ -496,10 +526,225 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     });
 
+    function populateSchedulePeople() {
+        const selectedId = schedulePersonSelect.value;
+        const people = usersList.filter(user => user.role !== 'admin')
+            .sort((a, b) => plainText(a.full_name, '').localeCompare(plainText(b.full_name, '')));
+
+        schedulePersonSelect.replaceChildren(new Option('Choose a team member...', ''));
+        people.forEach(person => {
+            const name = plainText(person.full_name, plainText(person.username, 'Team member'));
+            const username = person.username ? ` (@${person.username})` : '';
+            schedulePersonSelect.add(new Option(`${name}${username} · ${getRoleLabel(person.role)}`, person.id));
+        });
+        schedulePersonSelect.value = people.some(person => person.id === selectedId) ? selectedId : '';
+    }
+
+    function switchScheduleView() {
+        const byEmployee = scheduleViewSelect.value === 'employee';
+        employeeSchedulePanel.hidden = !byEmployee;
+        branchSchedulePanel.hidden = byEmployee;
+        document.getElementById('schedulePersonField').hidden = !byEmployee;
+        document.getElementById('scheduleBranchField').hidden = byEmployee;
+        document.getElementById('scheduleSearchField').hidden = byEmployee;
+        scheduleControlsHint.textContent = byEmployee
+            ? 'Choose an employee or team leader to set their shifts. Changes save automatically.'
+            : 'Set shifts in the grid or assign one shift to several people. Driver names are below the staff shifts at Pontevedra and People’s Park.';
+        return reloadSelectedSchedule();
+    }
+
+    function reloadSelectedSchedule() {
+        return scheduleViewSelect.value === 'employee' ? reloadEmployeeSchedule() : reloadSchedule();
+    }
+
+    function showEmployeeScheduleMessage(message) {
+        const paragraph = document.createElement('p');
+        paragraph.className = 'schedule-editor-message';
+        paragraph.textContent = message;
+        employeeSchedulePanel.replaceChildren(paragraph);
+    }
+
+    function makeScheduleBranchOptions(branches, selected = '') {
+        return branches.map(branch =>
+            `<option value="${escapeHTML(branch.id)}" ${branch.id === selected ? 'selected' : ''}>${escapeHTML(branch.name)}</option>`
+        ).join('');
+    }
+
+    function makeScheduleShiftOptions(selected = '') {
+        return shiftOptions.map(([value, label]) =>
+            `<option value="${value}" ${value === selected ? 'selected' : ''}>${label}</option>`
+        ).join('');
+    }
+
+    async function reloadEmployeeSchedule() {
+        const loadVersion = ++scheduleLoadVersion;
+        const employee = usersList.find(user => user.id === schedulePersonSelect.value && user.role !== 'admin');
+        if (!employee) {
+            scheduleCountText.textContent = 'Select a team member';
+            showEmployeeScheduleMessage('Choose a team member to view their week.');
+            return;
+        }
+
+        scheduleCountText.textContent = `${getRoleLabel(employee.role)} · ${getStaffBranchName(employee)}`;
+        if (!employee.branch_id && !hasMultipleBranchAssignment(employee)) {
+            showScheduleHomeBranchPicker(employee);
+            return;
+        }
+
+        showEmployeeScheduleMessage('Loading weekly schedule...');
+        try {
+            await Promise.allSettled(pendingScheduleSaves);
+            if (loadVersion !== scheduleLoadVersion) return;
+            const { data, error } = await supabase
+                .from('schedules')
+                .select('day_of_week, branch_id, shift_type, work_area')
+                .eq('employee_id', employee.id);
+
+            if (loadVersion !== scheduleLoadVersion) return;
+            if (error) throw error;
+
+            const rowsByDay = new Map((data || []).map(row => [row.day_of_week, row]));
+            const week = document.createElement('div');
+            week.className = 'employee-schedule-week';
+            daysOfWeek.forEach((day, index) => {
+                week.appendChild(makeEmployeeScheduleDay(employee, day, weekdayNames[index], rowsByDay.get(day)));
+            });
+            employeeSchedulePanel.replaceChildren(week);
+        } catch (error) {
+            if (loadVersion !== scheduleLoadVersion) return;
+            console.error('Employee schedule failed to load:', error);
+            showEmployeeScheduleMessage('Could not load this schedule. Reselect the team member to try again.');
+        }
+    }
+
+    function showScheduleHomeBranchPicker(employee) {
+        showEmployeeScheduleMessage('Choose a home branch for this team member to start scheduling.');
+        const field = document.createElement('div');
+        field.className = 'input-group schedule-home-branch';
+        field.innerHTML = `
+            <label for="scheduleHomeBranch">Home branch</label>
+            <select id="scheduleHomeBranch">
+                <option value="">Choose a home branch...</option>
+                ${makeScheduleBranchOptions(branchesList)}
+            </select>
+            <p class="schedule-editor-status" role="status"></p>
+        `;
+        employeeSchedulePanel.appendChild(field);
+
+        const select = field.querySelector('select');
+        select.addEventListener('change', async () => {
+            if (!select.value) return;
+            select.disabled = true;
+            const status = field.querySelector('[role="status"]');
+            try {
+                await saveStaffBranchAssignment(employee, select.value);
+                await reloadSelectedSchedule();
+            } catch (error) {
+                console.error('Home branch failed to save:', error);
+                status.dataset.error = 'true';
+                status.textContent = 'Could not save the home branch. Try again.';
+                select.value = '';
+            } finally {
+                select.disabled = false;
+            }
+        });
+    }
+
+    function makeEmployeeScheduleDay(employee, day, dayName, savedRow) {
+        let savedBranchId = savedRow?.branch_id || null;
+        let hasSavedShift = Boolean(savedRow);
+        let draft = {
+            branchId: savedBranchId || employee.branch_id || '',
+            shift: normalizeShiftType(savedRow?.shift_type),
+            area: normalizeWorkArea(savedRow?.work_area)
+        };
+        const branches = hasMultipleBranchAssignment(employee) ? branchesList : branchesList.filter(branch =>
+            branch.id === employee.branch_id || branch.id === savedBranchId
+        );
+
+        const fieldset = document.createElement('fieldset');
+        fieldset.className = 'employee-schedule-day';
+        fieldset.dataset.day = day;
+        fieldset.innerHTML = `
+            <legend>${dayName}</legend>
+            <div class="input-group">
+                <label for="scheduleDayBranch${day}">Branch</label>
+                <select id="scheduleDayBranch${day}">
+                    <option value="" disabled>Choose a branch...</option>
+                    ${makeScheduleBranchOptions(branches)}
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="scheduleDayShift${day}">Shift</label>
+                <select id="scheduleDayShift${day}">
+                    <option value="">No shift</option>
+                    ${makeScheduleShiftOptions()}
+                </select>
+            </div>
+            <div class="input-group">
+                <label for="scheduleDayArea${day}">Work area</label>
+                <select id="scheduleDayArea${day}">
+                    <option value="">No area</option>
+                    <option value="kitchen">Kitchen</option>
+                    <option value="bar">Bar</option>
+                </select>
+            </div>
+            <p class="schedule-editor-status" role="status"></p>
+        `;
+        const [branchSelect, shiftSelect, areaSelect] = fieldset.querySelectorAll('select');
+        const status = fieldset.querySelector('[role="status"]');
+        branchSelect.disabled = branches.length < 2 && !hasMultipleBranchAssignment(employee);
+
+        function updateDayControls() {
+            branchSelect.value = draft.branchId;
+            shiftSelect.value = draft.shift;
+            shiftSelect.disabled = !draft.branchId;
+            areaSelect.value = draft.area;
+            areaSelect.parentElement.hidden = !isMainStoreBranch(draft.branchId);
+            areaSelect.disabled = areaSelect.parentElement.hidden || !draft.shift || draft.shift === 'day_off';
+        }
+
+        fieldset.addEventListener('change', async () => {
+            const previous = draft;
+            const branchId = branchSelect.value;
+            const shift = shiftSelect.value;
+            const keepArea = branchId === previous.branchId && isMainStoreBranch(branchId) && shift && shift !== 'day_off';
+            draft = { branchId, shift, area: keepArea ? areaSelect.value : '' };
+            updateDayControls();
+            status.dataset.error = 'false';
+            if (!shift && !hasSavedShift) {
+                status.textContent = '';
+                return;
+            }
+
+            status.textContent = 'Saving…';
+            fieldset.disabled = true;
+            try {
+                await saveScheduleAssignment(shift ? branchId : savedBranchId, employee.id, day, shift, draft.area);
+                hasSavedShift = Boolean(shift);
+                savedBranchId = hasSavedShift ? branchId : null;
+                status.textContent = 'Saved';
+            } catch (error) {
+                console.error('Employee shift failed to save:', error);
+                draft = previous;
+                updateDayControls();
+                status.dataset.error = 'true';
+                status.textContent = 'Could not save this shift. Try again.';
+            } finally {
+                fieldset.disabled = false;
+            }
+        });
+
+        updateDayControls();
+        return fieldset;
+    }
+
     async function reloadSchedule() {
         const branchId = scheduleBranchSelect.value;
         const loadVersion = ++scheduleLoadVersion;
         scheduleDriverBody.replaceChildren();
+        scheduleBatchPanel.hidden = true;
+        scheduleBatchStatus.textContent = '';
 
         if (!branchId) {
             currentScheduleEmployees = [];
@@ -513,30 +758,102 @@ document.addEventListener('DOMContentLoaded', async () => {
         scheduleTableBody.innerHTML = '<tr><td colspan="8" class="loading-text">Loading schedules...</td></tr>';
 
         try {
+            await Promise.allSettled(pendingScheduleSaves);
+            if (loadVersion !== scheduleLoadVersion) return;
             const employees = usersList.filter(user => user.role !== 'admin' &&
                 (user.branch_id === branchId || hasMultipleBranchAssignment(user)));
 
-            const wholeDayOnly = usesWholeDaySchedule(branchId);
+            const includeDrivers = hasDriverSchedule(branchId);
             const [scheduleResult, driverResult] = await Promise.all([
                 employees.length ? supabase
                     .from('schedules')
                     .select('employee_id, branch_id, day_of_week, shift_type, work_area')
                     .in('employee_id', employees.map(employee => employee.id)) : { data: [] },
-                loadScheduleDrivers(wholeDayOnly ? [branchId] : [])
+                loadScheduleDrivers(includeDrivers ? [branchId] : [])
             ]);
 
             if (loadVersion !== scheduleLoadVersion) return;
-            if (wholeDayOnly) renderScheduleDrivers(branchId, driverResult);
+            if (includeDrivers) renderScheduleDrivers(branchId, driverResult);
             if (scheduleResult.error) throw scheduleResult.error;
 
             currentScheduleEmployees = sortEmployees(employees);
             currentScheduleRows = scheduleResult.data || [];
             currentScheduleBranchId = branchId;
+            renderScheduleBatchPeople(currentScheduleEmployees);
             renderScheduleTable(currentScheduleEmployees, currentScheduleRows, currentScheduleBranchId);
         } catch (error) {
             if (loadVersion !== scheduleLoadVersion) return;
             console.error('Schedule loading failed:', JSON.stringify(error, null, 2));
             scheduleTableBody.innerHTML = '<tr><td colspan="8" class="loading-text error-text">Error loading schedule matrix.</td></tr>';
+        }
+    }
+
+    function renderScheduleBatchPeople(employees) {
+        scheduleBatchPanel.hidden = !employees.length;
+        const choices = employees.map(employee => {
+            const label = document.createElement('label');
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.value = employee.id;
+            label.append(input, plainText(employee.full_name, plainText(employee.username, 'Team member')));
+            return label;
+        });
+        scheduleBatchPeople.replaceChildren(...choices);
+    }
+
+    async function assignBulkSchedule(event) {
+        event.preventDefault();
+        const branchId = currentScheduleBranchId;
+        const day = scheduleBatchDay.value;
+        const shift = scheduleBatchShift.value;
+        const employeeIds = [...scheduleBatchPeople.querySelectorAll('input:checked')].map(input => input.value);
+        const saveButton = document.getElementById('scheduleBatchSave');
+        if (saveButton.disabled || !branchId || scheduleBranchSelect.value !== branchId) return;
+
+        if (!employeeIds.length || !daysOfWeek.includes(day) || !shiftOptions.some(([value]) => value === shift)) {
+            scheduleBatchStatus.dataset.error = 'true';
+            scheduleBatchStatus.textContent = 'Choose a day, a shift, and at least one team member.';
+            return;
+        }
+
+        const scheduleRows = currentScheduleRows;
+        const loadVersion = scheduleLoadVersion;
+        saveButton.disabled = true;
+        scheduleBatchStatus.dataset.error = 'false';
+        scheduleBatchStatus.textContent = 'Assigning shifts…';
+
+        try {
+            const request = Promise.allSettled(pendingScheduleSaves).then(() => {
+                const areas = new Map(scheduleRows
+                    .filter(row => row.branch_id === branchId && row.day_of_week === day)
+                    .map(row => [row.employee_id, normalizeWorkArea(row.work_area)]));
+                const keepAreas = isMainStoreBranch(branchId) && shift !== 'day_off';
+                const entries = employeeIds.map(employeeId => ({
+                    employee_id: employeeId,
+                    branch_id: branchId,
+                    day_of_week: day,
+                    shift_type: shift,
+                    work_area: keepAreas ? areas.get(employeeId) || null : null
+                }));
+
+                return supabase.from('schedules').upsert(entries, { onConflict: 'employee_id,day_of_week' });
+            });
+            const { error } = await trackScheduleSave(request);
+
+            if (error) throw error;
+            if (loadVersion !== scheduleLoadVersion) return;
+            await reloadSchedule();
+            if (scheduleViewSelect.value === 'branch' && scheduleBranchSelect.value === branchId) {
+                scheduleBatchStatus.textContent = `Shift assigned to ${employeeIds.length} ${employeeIds.length === 1 ? 'person' : 'people'}.`;
+            }
+        } catch (error) {
+            console.error('Bulk shift assignment failed:', error);
+            if (loadVersion === scheduleLoadVersion) {
+                scheduleBatchStatus.dataset.error = 'true';
+                scheduleBatchStatus.textContent = 'Could not assign the shift. Try again.';
+            }
+        } finally {
+            saveButton.disabled = false;
         }
     }
 
@@ -623,12 +940,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             return !searchValue || text.includes(searchValue);
         });
         const mainStoreSelected = isMainStoreBranch(branchId);
-        const wholeDayOnly = usesWholeDaySchedule(branchId);
-        const shiftOptions = [
-            ...(wholeDayOnly ? [] : [['opening', 'Opening'], ['mid', 'Mid (10 AM)'], ['closing', 'Closing']]),
-            ['whole_day', wholeDayOnly ? 'Whole Day' : 'Opening to Closing'],
-            ['day_off', 'Day Off']
-        ];
 
         if (scheduleCountText) {
             scheduleCountText.textContent = branchId
@@ -664,7 +975,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         <div class="schedule-cell-controls">
                             <select class="table-select shift-select" data-emp-id="${escapeHTML(employee.id)}" data-day="${escapeHTML(day)}">
                                 <option value="" ${shiftValue === '' ? 'selected' : ''}>${escapeHTML(emptyShiftLabel)}</option>
-                                ${shiftOptions.map(([value, label]) => `<option value="${value}" ${shiftValue === value ? 'selected' : ''}>${label}</option>`).join('')}
+                                ${makeScheduleShiftOptions(shiftValue)}
                             </select>
                             ${mainStoreSelected ? `
                                 <select class="table-select work-area-select" data-emp-id="${escapeHTML(employee.id)}" data-day="${escapeHTML(day)}" ${workAreaDisabled ? 'disabled' : ''}>
@@ -802,129 +1113,58 @@ document.addEventListener('DOMContentLoaded', async () => {
         else currentScheduleRows.push(nextRow);
     }
 
-    async function saveScheduleAssignment(branchId, employeeId, day, shiftType, workArea = '') {
+    function trackScheduleSave(operation) {
+        const request = Promise.resolve(operation);
+        pendingScheduleSaves.add(request);
+        return request.finally(() => pendingScheduleSaves.delete(request));
+    }
+
+    function saveScheduleAssignment(branchId, employeeId, day, shiftType, workArea) {
+        return trackScheduleSave(writeScheduleAssignment(branchId, employeeId, day, shiftType, workArea));
+    }
+
+    async function writeScheduleAssignment(branchId, employeeId, day, shiftType, workArea) {
         shiftType = normalizeShiftType(shiftType);
         const normalizedArea = normalizeWorkArea(workArea) || null;
 
-        const allowedShiftTypes = new Set(['', 'opening', 'mid', 'closing', 'whole_day', 'day_off']);
-        if (!allowedShiftTypes.has(shiftType)) {
+        if (shiftType && !shiftOptions.some(([value]) => value === shiftType)) {
             const clientError = new Error(`Unsupported shift value before save: ${shiftType}`);
             clientError.code = 'CLIENT_SHIFT_VALUE';
             throw clientError;
         }
 
         if (!shiftType) {
-            const { error } = await supabase
+            const query = supabase
                 .from('schedules')
                 .delete()
                 .eq('employee_id', employeeId)
-                .eq('day_of_week', day)
-                .eq('branch_id', branchId);
+                .eq('day_of_week', day);
+            const { error } = await (branchId ? query.eq('branch_id', branchId) : query.is('branch_id', null));
 
             if (error) throw error;
             return;
         }
 
-        const { data: existingRows, error: findError } = await supabase
-            .from('schedules')
-            .select('id, branch_id, shift_type, work_area, created_at')
-            .eq('employee_id', employeeId)
-            .eq('day_of_week', day)
-            .order('created_at', { ascending: true });
-
-        if (findError) throw findError;
-
-        const rows = existingRows || [];
-        const mainRow = rows.length > 0 ? rows[0] : null;
-        const duplicateRows = rows.slice(1);
-
-        if (duplicateRows.length > 0) {
-            const duplicateIds = duplicateRows.map(row => row.id);
-            const { error: duplicateDeleteError } = await supabase
-                .from('schedules')
-                .delete()
-                .in('id', duplicateIds);
-
-            if (duplicateDeleteError) throw duplicateDeleteError;
-        }
-
         const payload = {
+            employee_id: employeeId,
+            day_of_week: day,
             branch_id: branchId,
             shift_type: shiftType,
             work_area: shiftType === 'day_off' ? null : normalizedArea
         };
+        const options = { onConflict: 'employee_id,day_of_week' };
 
-        if (mainRow) {
-            let { error: updateError } = await supabase
+        let { error } = await supabase.from('schedules').upsert(payload, options);
+
+        // Older schedules may use opening_to_closing for the whole-day shift.
+        if (error && shiftType === 'whole_day' && isShiftConstraintError(error)) {
+            const fallback = await supabase
                 .from('schedules')
-                .update(payload)
-                .eq('id', mainRow.id);
-
-            // Compatibility fallback for projects that previously stored the same shift
-            // under the opening_to_closing name instead of whole_day.
-            if (updateError && payload.shift_type === 'whole_day' && isShiftConstraintError(updateError)) {
-                const fallbackPayload = { ...payload, shift_type: 'opening_to_closing' };
-                const fallbackResult = await supabase
-                    .from('schedules')
-                    .update(fallbackPayload)
-                    .eq('id', mainRow.id);
-                updateError = fallbackResult.error;
-            }
-
-            if (updateError) throw updateError;
-            return;
+                .upsert({ ...payload, shift_type: 'opening_to_closing' }, options);
+            error = fallback.error;
         }
 
-        let insertPayload = {
-            employee_id: employeeId,
-            day_of_week: day,
-            ...payload
-        };
-        let { error: insertError } = await supabase
-            .from('schedules')
-            .insert(insertPayload);
-
-        if (insertError && payload.shift_type === 'whole_day' && isShiftConstraintError(insertError)) {
-            insertPayload = { ...insertPayload, shift_type: 'opening_to_closing' };
-            const fallbackResult = await supabase
-                .from('schedules')
-                .insert(insertPayload);
-            insertError = fallbackResult.error;
-        }
-
-        if (insertError) {
-            const isConflictError =
-                insertError.code === '23505' ||
-                insertError.status === 409 ||
-                String(insertError.message || '').toLowerCase().includes('duplicate');
-
-            if (!isConflictError) throw insertError;
-
-            const { data: retryRows, error: retryFindError } = await supabase
-                .from('schedules')
-                .select('id')
-                .eq('employee_id', employeeId)
-                .eq('day_of_week', day)
-                .limit(1);
-
-            if (retryFindError) throw retryFindError;
-            if (!retryRows || retryRows.length === 0) throw insertError;
-
-            let { error: retryUpdateError } = await supabase
-                .from('schedules')
-                .update(payload)
-                .eq('id', retryRows[0].id);
-
-            if (retryUpdateError && payload.shift_type === 'whole_day' && isShiftConstraintError(retryUpdateError)) {
-                const fallbackResult = await supabase
-                    .from('schedules')
-                    .update({ ...payload, shift_type: 'opening_to_closing' })
-                    .eq('id', retryRows[0].id);
-                retryUpdateError = fallbackResult.error;
-            }
-
-            if (retryUpdateError) throw retryUpdateError;
-        }
+        if (error) throw error;
     }
 
     function ensurePdfLibraryReady() {
@@ -1584,6 +1824,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         showPdfLoading('Generating Schedule PDF...', 'Creating a clean A4 landscape schedule document.');
 
         try {
+            await Promise.allSettled(pendingScheduleSaves);
             const driverBranches = branchesList.filter(branch => branch.whole_day_schedule);
             const [scheduleResult, driverResult] = await Promise.all([
                 supabase.from('schedules').select('*'),

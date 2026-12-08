@@ -732,7 +732,108 @@ select.table-select:focus,
 }
 
 .schedule-toolbar-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+#scheduleSection [hidden] {
+    display: none !important;
+}
+
+.schedule-editor-message {
+    padding: 12px 0;
+    color: var(--text-main);
+    font-size: 13px;
+}
+
+.schedule-home-branch {
+    max-width: 370px;
+}
+
+.employee-schedule-week {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+    gap: 12px;
+}
+
+.employee-schedule-day {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+    background: #faf9f6;
+}
+
+.employee-schedule-day legend {
+    padding: 0 6px;
+    color: var(--coffee-dark);
+    font-size: 14px;
+    font-weight: 700;
+}
+
+.employee-schedule-day .input-group + .input-group {
+    margin-top: 8px;
+}
+
+.schedule-editor-status {
+    min-height: 16px;
+    margin-top: 8px;
+    color: var(--coffee-medium);
+    font-size: 12px;
+}
+
+.schedule-editor-status[data-error="true"] {
+    color: #a73832;
+}
+
+.schedule-batch-panel {
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    border: 1px solid var(--input-border);
+    border-radius: 10px;
+    background: #faf9f6;
+}
+
+.schedule-batch-panel summary {
+    color: var(--coffee-dark);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.schedule-batch-panel form {
+    margin-top: 14px;
+}
+
+.schedule-batch-staff {
+    margin-top: 12px;
+    padding: 8px 12px 12px;
+    border: 1px solid var(--input-border);
+    border-radius: 8px;
+}
+
+.schedule-batch-staff legend {
+    padding: 0 5px;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#scheduleBatchPeople {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 4px 10px;
+}
+
+#scheduleBatchPeople label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 36px;
+    font-size: 13px;
+    cursor: pointer;
+}
+
+#scheduleBatchPeople input[type="checkbox"] {
+    accent-color: var(--coffee-medium);
 }
 
 .input-group input,
