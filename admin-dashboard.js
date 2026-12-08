@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const ORDERS_TABLE_NAME = 'daily_product_orders';
     const DAILY_EXPENSES_TABLE_NAME = 'daily_expenses';
     const CASH_ADVANCES_TABLE_NAME = 'weekly_cash_advances';
+    const MULTIPLE_BRANCH_ASSIGNMENT = 'multiple-branch';
     const PH_TIMEZONE = 'Asia/Manila';
     // ADMIN PAGE PROTECTION
     const ADMIN_SESSION_MAX_AGE = 8 * 60 * 60 * 1000; // 8 hours
@@ -44,6 +45,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let currentScheduleEmployees = [];
     let currentScheduleRows = [];
     let currentScheduleBranchId = '';
+    let scheduleLoadVersion = 0;
     let adminExpenseSummaryRows = [];
     let adminCashAdvanceSummaryRows = [];
     const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
@@ -128,6 +130,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         return branchesList.find(branch => branch.id === branchId)?.name || 'Unassigned';
     }
 
+    function hasMultipleBranchAssignment(user) {
+        return user.multiple_branch === true;
+    }
+
+    function getStaffBranchAssignment(user) {
+        return hasMultipleBranchAssignment(user) ? MULTIPLE_BRANCH_ASSIGNMENT : user.branch_id || '';
+    }
+
+    function getStaffBranchName(user) {
+        return hasMultipleBranchAssignment(user) ? 'Multiple Branch' : getBranchName(user.branch_id);
+    }
+
 
     function isMainStoreBranch(branchId) {
         const branchName = getBranchName(branchId).toLowerCase();
@@ -175,7 +189,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     function sortEmployees(list) {
         return [...list].sort((a, b) => {
-            const branchCompare = getBranchName(a.branch_id).localeCompare(getBranchName(b.branch_id));
+            const branchCompare = getStaffBranchName(a).localeCompare(getStaffBranchName(b));
             if (branchCompare !== 0) return branchCompare;
 
             const roleA = a.role === 'team_leader' ? 0 : 1;
@@ -232,9 +246,6 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             branchesList = data || [];
             scheduleBranchSelect.innerHTML = '<option value="">Choose a branch to view schedule...</option>';
-            if (staffBranchFilterSelect) {
-                staffBranchFilterSelect.innerHTML = '<option value="all">All Branches</option><option value="unassigned">Unassigned</option>';
-            }
 
             branchesList.forEach(branch => {
                 const option = document.createElement('option');
@@ -289,9 +300,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         staffUsers.forEach(user => {
             const tr = document.createElement('tr');
 
+            const assignment = getStaffBranchAssignment(user);
             let branchOptionsHTML = '<option value="">Unassigned</option>';
+            if (user.role === 'employee' || user.role === 'team_leader') {
+                branchOptionsHTML += `<option value="${MULTIPLE_BRANCH_ASSIGNMENT}" ${assignment === MULTIPLE_BRANCH_ASSIGNMENT ? 'selected' : ''}>Multiple Branch</option>`;
+            }
             branchesList.forEach(branch => {
-                const selected = user.branch_id === branch.id ? 'selected' : '';
+                const selected = assignment === branch.id ? 'selected' : '';
                 branchOptionsHTML += `<option value="${escapeHTML(branch.id)}" ${selected}>${escapeHTML(branch.name)}</option>`;
             });
 
@@ -301,7 +316,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             `;
 
             tr.innerHTML = `
-                <td><strong>${escapeHTML(user.full_name)}</strong><span class="mobile-subtext">${escapeHTML(getRoleLabel(user.role))} • ${escapeHTML(getBranchName(user.branch_id))}</span></td>
+                <td><strong>${escapeHTML(user.full_name)}</strong><span class="mobile-subtext">${escapeHTML(getRoleLabel(user.role))} • ${escapeHTML(getStaffBranchName(user))}</span></td>
                 <td><button class="btn outline-btn small-btn view-profile-btn" data-id="${escapeHTML(user.id)}">View Profile</button></td>
                 <td><select class="table-select role-select" data-user-id="${escapeHTML(user.id)}">${roleOptionsHTML}</select></td>
                 <td><select class="table-select branch-select" data-user-id="${escapeHTML(user.id)}">${branchOptionsHTML}</select></td>
@@ -325,8 +340,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const searchText = `${user.full_name || ''} ${user.username || ''} ${user.email || ''} ${user.phone_number || ''}`.toLowerCase();
             const matchesSearch = !searchValue || searchText.includes(searchValue);
             const matchesRole = roleValue === 'all' || user.role === roleValue;
-            const matchesBranch = branchValue === 'all' ||
-                (branchValue === 'unassigned' ? !user.branch_id : user.branch_id === branchValue);
+            const assignment = getStaffBranchAssignment(user) || 'unassigned';
+            const matchesBranch = branchValue === 'all' || assignment === branchValue;
 
             return matchesSearch && matchesRole && matchesBranch;
         }));
@@ -336,6 +351,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.querySelectorAll('.role-select').forEach(select => {
             select.addEventListener('change', async event => {
                 const userId = event.target.getAttribute('data-user-id');
+                const targetUser = usersList.find(user => user.id === userId);
+                if (!targetUser) return;
                 const newRole = event.target.value;
 
                 try {
@@ -346,8 +363,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
                     if (error) throw error;
 
-                    const targetUser = usersList.find(user => user.id === userId);
-                    if (targetUser) targetUser.role = newRole;
+                    targetUser.role = newRole;
                     renderUsersTable();
 
                     if (scheduleBranchSelect.value) await reloadSchedule();
@@ -362,18 +378,29 @@ document.addEventListener('DOMContentLoaded', async () => {
         document.querySelectorAll('.branch-select').forEach(select => {
             select.addEventListener('change', async event => {
                 const userId = event.target.getAttribute('data-user-id');
-                const newBranchId = event.target.value || null;
+                const targetUser = usersList.find(user => user.id === userId);
+                if (!targetUser) return;
 
+                const assignment = event.target.value;
+                const update = assignment === MULTIPLE_BRANCH_ASSIGNMENT
+                    ? { multiple_branch: true }
+                    : { branch_id: assignment || null };
+                if (assignment !== MULTIPLE_BRANCH_ASSIGNMENT && hasMultipleBranchAssignment(targetUser)) {
+                    update.multiple_branch = false;
+                }
+
+                select.disabled = true;
                 try {
                     const { error } = await supabase
                         .from('profiles')
-                        .update({ branch_id: newBranchId })
-                        .eq('id', userId);
+                        .update(update)
+                        .eq('id', userId)
+                        .select('id')
+                        .single();
 
                     if (error) throw error;
 
-                    const targetUser = usersList.find(user => user.id === userId);
-                    if (targetUser) targetUser.branch_id = newBranchId;
+                    Object.assign(targetUser, update);
                     renderUsersTable();
 
                     if (scheduleBranchSelect.value) await reloadSchedule();
@@ -381,6 +408,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     console.error('Branch update failed:', JSON.stringify(error, null, 2));
                     alert('Failed to update branch assignment. Please try again.');
                     await fetchUsers();
+                } finally {
+                    select.disabled = false;
                 }
             });
         });
@@ -460,6 +489,7 @@ document.addEventListener('DOMContentLoaded', async () => {
 
     async function reloadSchedule() {
         const branchId = scheduleBranchSelect.value;
+        const loadVersion = ++scheduleLoadVersion;
 
         if (!branchId) {
             currentScheduleEmployees = [];
@@ -473,16 +503,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         scheduleTableBody.innerHTML = '<tr><td colspan="8" class="loading-text">Loading schedules...</td></tr>';
 
         try {
-            const { data: employees, error: empError } = await supabase
-                .from('profiles')
-                .select('*')
-                .eq('branch_id', branchId)
-                .neq('role', 'admin')
-                .order('full_name', { ascending: true });
+            const employees = usersList.filter(user => user.role !== 'admin' &&
+                (user.branch_id === branchId || hasMultipleBranchAssignment(user)));
 
-            if (empError) throw empError;
-
-            if (!employees || employees.length === 0) {
+            if (employees.length === 0) {
                 currentScheduleEmployees = [];
                 currentScheduleRows = [];
                 currentScheduleBranchId = branchId;
@@ -493,9 +517,10 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             const { data: existingSchedules, error: schedError } = await supabase
                 .from('schedules')
-                .select('*')
-                .eq('branch_id', branchId);
+                .select('employee_id, branch_id, day_of_week, shift_type, work_area')
+                .in('employee_id', employees.map(employee => employee.id));
 
+            if (loadVersion !== scheduleLoadVersion) return;
             if (schedError) throw schedError;
 
             currentScheduleEmployees = sortEmployees(employees);
@@ -503,6 +528,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             currentScheduleBranchId = branchId;
             renderScheduleTable(currentScheduleEmployees, currentScheduleRows, currentScheduleBranchId);
         } catch (error) {
+            if (loadVersion !== scheduleLoadVersion) return;
             console.error('Schedule loading failed:', JSON.stringify(error, null, 2));
             scheduleTableBody.innerHTML = '<tr><td colspan="8" class="loading-text error-text">Error loading schedule matrix.</td></tr>';
         }
@@ -534,9 +560,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             let rowHTML = `<td><strong>${escapeHTML(employee.full_name)}</strong><span class="mobile-subtext">${escapeHTML(getRoleLabel(employee.role))}</span></td>`;
 
             daysOfWeek.forEach(day => {
-                const existingShift = existingSchedules.find(schedule => {
+                const scheduledDay = existingSchedules.find(schedule => {
                     return schedule.employee_id === employee.id && schedule.day_of_week === day;
                 });
+                const existingShift = scheduledDay?.branch_id === branchId ? scheduledDay : null;
+                const emptyShiftLabel = hasMultipleBranchAssignment(employee) && scheduledDay?.branch_id && !existingShift
+                    ? `Scheduled at ${getBranchName(scheduledDay.branch_id)}`
+                    : '-';
 
                 const shiftValue = normalizeShiftType(existingShift ? existingShift.shift_type : '');
                 const workAreaValue = normalizeWorkArea(existingShift?.work_area);
@@ -546,7 +576,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                     <td>
                         <div class="schedule-cell-controls">
                             <select class="table-select shift-select" data-emp-id="${escapeHTML(employee.id)}" data-day="${escapeHTML(day)}">
-                                <option value="" ${shiftValue === '' ? 'selected' : ''}>-</option>
+                                <option value="" ${shiftValue === '' ? 'selected' : ''}>${escapeHTML(emptyShiftLabel)}</option>
                                 <option value="opening" ${shiftValue === 'opening' ? 'selected' : ''}>Opening</option>
                                 <option value="mid" ${shiftValue === 'mid' || shiftValue === 'mid_shift' ? 'selected' : ''}>Mid (10 AM)</option>
                                 <option value="closing" ${shiftValue === 'closing' ? 'selected' : ''}>Closing</option>
@@ -594,6 +624,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 try {
                     await saveScheduleAssignment(branchId, empId, day, shiftType, workArea);
                     updateCurrentScheduleCache(empId, day, branchId, shiftType, workArea);
+                    event.target.options[0].textContent = '-';
                 } catch (error) {
                     console.error('Schedule save failed:', error);
                     alert(getScheduleSaveErrorMessage(error));
@@ -667,10 +698,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     function updateCurrentScheduleCache(employeeId, day, branchId, shiftType, workArea) {
+        if (currentScheduleBranchId !== branchId) return;
         const rowIndex = currentScheduleRows.findIndex(row => row.employee_id === employeeId && row.day_of_week === day);
 
         if (!shiftType) {
-            if (rowIndex >= 0) currentScheduleRows.splice(rowIndex, 1);
+            if (currentScheduleRows[rowIndex]?.branch_id === branchId) currentScheduleRows.splice(rowIndex, 1);
             return;
         }
 
@@ -697,6 +729,19 @@ document.addEventListener('DOMContentLoaded', async () => {
             clientError.code = 'CLIENT_SHIFT_VALUE';
             throw clientError;
         }
+
+        if (!shiftType) {
+            const { error } = await supabase
+                .from('schedules')
+                .delete()
+                .eq('employee_id', employeeId)
+                .eq('day_of_week', day)
+                .eq('branch_id', branchId);
+
+            if (error) throw error;
+            return;
+        }
+
         const { data: existingRows, error: findError } = await supabase
             .from('schedules')
             .select('id, branch_id, shift_type, work_area, created_at')
@@ -718,17 +763,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 .in('id', duplicateIds);
 
             if (duplicateDeleteError) throw duplicateDeleteError;
-        }
-
-        if (!shiftType) {
-            if (!mainRow) return;
-            const { error: deleteError } = await supabase
-                .from('schedules')
-                .delete()
-                .eq('id', mainRow.id);
-
-            if (deleteError) throw deleteError;
-            return;
         }
 
         const payload = {
@@ -1473,12 +1507,18 @@ document.addEventListener('DOMContentLoaded', async () => {
 
             if (error) throw error;
 
+            const schedules = allSchedules || [];
             const body = [];
             let hasExportData = false;
 
             branchesList.forEach(branch => {
+                const scheduledEmployees = new Set(schedules
+                    .filter(schedule => schedule.branch_id === branch.id)
+                    .map(schedule => schedule.employee_id));
                 const branchEmployees = sortEmployees(
-                    usersList.filter(user => user.role !== 'admin' && user.branch_id === branch.id)
+                    usersList.filter(user => user.role !== 'admin' && (hasMultipleBranchAssignment(user)
+                        ? scheduledEmployees.has(user.id)
+                        : user.branch_id === branch.id))
                 );
 
                 if (branchEmployees.length === 0) return;
@@ -1503,7 +1543,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                 branchEmployees.forEach(employee => {
                     body.push([
                         `${plainText(employee.full_name)}\n${getRoleLabel(employee.role)}`,
-                        ...daysOfWeek.map(day => getScheduleValue(allSchedules || [], employee, branch, day))
+                        ...daysOfWeek.map(day => getScheduleValue(schedules, employee, branch, day))
                     ]);
                 });
             });
@@ -1753,7 +1793,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         doc.setTextColor(110, 110, 110);
         doc.setFont('helvetica', 'normal');
         doc.setFontSize(6.2);
-        doc.text(truncateTextForPdf(doc, getBranchName(user.branch_id), textMaxWidth), textStartX, y + 18.6);
+        doc.text(truncateTextForPdf(doc, getStaffBranchName(user), textMaxWidth), textStartX, y + 18.6);
 
         doc.setDrawColor(...border);
         doc.setLineWidth(0.2);

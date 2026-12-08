@@ -159,7 +159,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
             const { data, error } = await supabase
                 .from('schedules')
-                .select('*')
+                .select('*, scheduled_branch:branches!schedules_branch_id_fkey(name)')
                 .eq('employee_id', currentUser.id);
 
             if (error) throw error;
@@ -250,14 +250,14 @@ document.addEventListener('DOMContentLoaded', () => {
 
     function renderSchedule(scheduleRows) {
         const scheduleMap = new Map();
-        const defaultBranchName = getBranchName();
+        const defaultBranchName = currentUser.multiple_branch ? 'Unassigned' : getBranchName();
 
         scheduleRows.forEach(row => {
             const dayKey = normalizeDay(row.day_of_week || row.day || row.week_day);
             const shiftValue = row.shift_type || row.shift || row.schedule || '';
             const workArea = normalizeWorkArea(row.work_area || row.area_assignment || row.station || '');
             const rowBranchName = plainText(
-                row.branch_name || row.branch || row.assigned_branch || row.branch_assigned,
+                row.scheduled_branch?.name || row.branch_name || row.branch || row.assigned_branch || row.branch_assigned,
                 defaultBranchName
             );
 
@@ -641,6 +641,7 @@ document.addEventListener('DOMContentLoaded', () => {
     }
 
     function getBranchName() {
+        if (currentUser?.multiple_branch) return 'Multiple Branch';
         return currentBranch?.name || currentBranch?.branch_name || 'Unassigned';
     }
 
