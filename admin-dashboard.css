@@ -745,95 +745,166 @@ select.table-select:focus,
     font-size: 13px;
 }
 
-.schedule-home-branch {
-    max-width: 370px;
-}
-
-.employee-schedule-week {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
-    gap: 12px;
-}
-
-.employee-schedule-day {
-    min-width: 0;
-    padding: 12px;
-    border: 1px solid var(--input-border);
-    border-radius: 10px;
-    background: #faf9f6;
-}
-
-.employee-schedule-day legend {
-    padding: 0 6px;
-    color: var(--coffee-dark);
-    font-size: 14px;
-    font-weight: 700;
-}
-
-.employee-schedule-day .input-group + .input-group {
-    margin-top: 8px;
-}
-
 .schedule-editor-status {
-    min-height: 16px;
-    margin-top: 8px;
+    margin: 8px 0;
     color: var(--coffee-medium);
-    font-size: 12px;
+    font-size: 13px;
+}
+
+.schedule-editor-status:empty {
+    display: none;
 }
 
 .schedule-editor-status[data-error="true"] {
     color: #a73832;
 }
 
-.schedule-batch-panel {
-    margin-bottom: 16px;
-    padding: 12px 14px;
+.daily-shift-board {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: start;
+    gap: 12px;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+}
+
+.daily-shift-board > .schedule-editor-message {
+    grid-column: 1 / -1;
+}
+
+.daily-shift-card,
+.daily-driver-panel,
+.weekly-schedule-panel {
+    min-width: 0;
+    padding: 14px;
     border: 1px solid var(--input-border);
     border-radius: 10px;
     background: #faf9f6;
 }
 
-.schedule-batch-panel summary {
+.daily-shift-card h4 {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--coffee-dark);
+    font-size: 15px;
+}
+
+.daily-shift-card h4 span {
+    min-width: 24px;
+    padding: 3px 6px;
+    border-radius: 20px;
+    background: #eee4d9;
+    text-align: center;
+    font-size: 12px;
+}
+
+.daily-shift-list {
+    margin-top: 10px;
+    list-style: none;
+}
+
+.daily-shift-person {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 7px 0;
+    border-top: 1px solid var(--input-border);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.daily-member-controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.daily-work-area,
+.daily-remove-shift {
+    min-height: 34px;
+    padding: 4px 7px;
+    border: 1px solid var(--input-border);
+    border-radius: 6px;
+    background: white;
+    color: var(--coffee-dark);
+    font-size: 12px;
+}
+
+.daily-remove-shift {
+    cursor: pointer;
+}
+
+.daily-shift-empty {
+    padding-top: 10px;
+    color: #6f635b;
+    font-size: 13px;
+}
+
+.daily-shift-picker,
+.daily-driver-panel,
+.weekly-schedule-panel {
+    margin-top: 14px;
+}
+
+.daily-shift-picker summary,
+.weekly-schedule-panel summary {
     color: var(--coffee-dark);
     font-size: 14px;
     font-weight: 700;
     cursor: pointer;
 }
 
-.schedule-batch-panel form {
-    margin-top: 14px;
+.daily-staff-list {
+    max-height: 240px;
+    margin: 8px 0 12px;
+    overflow-y: auto;
 }
 
-.schedule-batch-staff {
-    margin-top: 12px;
-    padding: 8px 12px 12px;
-    border: 1px solid var(--input-border);
-    border-radius: 8px;
-}
-
-.schedule-batch-staff legend {
-    padding: 0 5px;
-    font-size: 13px;
-    font-weight: 600;
-}
-
-#scheduleBatchPeople {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
-    gap: 4px 10px;
-}
-
-#scheduleBatchPeople label {
+.daily-staff-option {
     display: flex;
     align-items: center;
     gap: 8px;
-    min-height: 36px;
+    min-height: 38px;
+    padding: 4px 0;
     font-size: 13px;
     cursor: pointer;
 }
 
-#scheduleBatchPeople input[type="checkbox"] {
+.daily-staff-option input {
     accent-color: var(--coffee-medium);
+}
+
+.daily-staff-option small {
+    display: block;
+    color: #6f635b;
+    font-size: 11px;
+}
+
+.daily-driver-panel .input-group,
+.weekly-schedule-search {
+    max-width: 340px;
+}
+
+.weekly-schedule-search,
+.weekly-schedule-panel .mobile-hint {
+    margin: 12px 0;
+}
+
+@media (max-width: 900px) {
+    .daily-shift-board {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 600px) {
+    .daily-shift-board {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }
 
 .input-group input,

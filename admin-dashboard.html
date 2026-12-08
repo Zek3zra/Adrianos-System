@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Admin Dashboard - Adrianos System</title>
     <link rel="icon" type="image/png" href="logo.png">
-    <link rel="stylesheet" href="admin-dashboard.css?v=weekly-scheduling-20261208">
+    <link rel="stylesheet" href="admin-dashboard.css?v=branch-day-schedule-20261208">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.4/jspdf.plugin.autotable.min.js"></script>
@@ -176,7 +176,7 @@
                 <div class="header-text">
                     <span class="section-kicker">Weekly Schedule</span>
                     <h3>Schedule maker</h3>
-                    <p>Set each person’s weekly schedule or manage everyone at a branch. Driver assignments are in the Branch view.</p>
+                    <p>Choose a branch and weekday, then add people to each shift. Assigning someone to a new shift replaces their current assignment for that day.</p>
                 </div>
                 <div class="export-actions">
                     <button id="exportPdfBtn" class="btn secondary-btn small-btn">Export Schedule PDF</button>
@@ -185,70 +185,37 @@
 
             <div class="schedule-controls control-card assignment-toolbar">
                 <div class="toolbar-title-row">
-                    <div>
-                        <strong>Schedule controls</strong>
-                        <span id="scheduleControlsHint">Choose an employee or team leader to set their shifts. Changes save automatically.</span>
-                    </div>
-                    <small id="scheduleCountText" role="status">Select a team member</small>
+                    <strong>Branch and day</strong>
+                    <small id="scheduleCountText" role="status"></small>
                 </div>
 
                 <div class="toolbar-grid schedule-toolbar-grid">
                     <div class="input-group">
-                        <label for="scheduleViewSelect">Schedule by</label>
-                        <select id="scheduleViewSelect">
-                            <option value="employee">Employee</option>
-                            <option value="branch">Branch</option>
-                        </select>
-                    </div>
-                    <div class="input-group" id="schedulePersonField">
-                        <label for="schedulePersonSelect">Team member</label>
-                        <select id="schedulePersonSelect">
-                            <option value="">Choose a team member...</option>
-                        </select>
-                    </div>
-                    <div class="input-group" id="scheduleBranchField" hidden>
-                        <label for="scheduleBranchSelect">Branch to manage</label>
+                        <label for="scheduleBranchSelect">Branch</label>
                         <select id="scheduleBranchSelect">
-                            <option value="">Choose a branch to view schedule...</option>
+                            <option value="">Choose a branch...</option>
                         </select>
                     </div>
-                    <div class="input-group" id="scheduleSearchField" hidden>
-                        <label for="scheduleEmployeeSearchInput">Search employee</label>
-                        <input type="search" id="scheduleEmployeeSearchInput" placeholder="Type employee name..." autocomplete="off">
+                    <div class="input-group">
+                        <label for="scheduleDaySelect">Day</label>
+                        <select id="scheduleDaySelect" disabled>
+                            <option value="">Choose a day...</option>
+                        </select>
                     </div>
                 </div>
             </div>
 
-            <div id="employeeSchedulePanel">
-                <p class="schedule-editor-message">Choose a team member to view their week.</p>
-            </div>
+            <p id="dailyScheduleStatus" class="schedule-editor-status" role="status">Choose a branch to start scheduling.</p>
+            <fieldset id="dailyShiftBoard" class="daily-shift-board" aria-label="Daily shift assignments" hidden></fieldset>
+            <div id="dailyDriverPanel" class="daily-driver-panel" hidden></div>
 
-            <div id="branchSchedulePanel" hidden>
-                <details id="scheduleBatchPanel" class="schedule-batch-panel" hidden>
-                    <summary>Assign a shift to multiple people</summary>
-                    <form id="scheduleBatchForm">
-                        <div class="toolbar-grid schedule-toolbar-grid">
-                            <div class="input-group">
-                                <label for="scheduleBatchDay">Day</label>
-                                <select id="scheduleBatchDay"></select>
-                            </div>
-                            <div class="input-group">
-                                <label for="scheduleBatchShift">Shift</label>
-                                <select id="scheduleBatchShift" required>
-                                    <option value="">Choose a shift...</option>
-                                </select>
-                            </div>
-                        </div>
-                        <fieldset class="schedule-batch-staff">
-                            <legend>Team members</legend>
-                            <div id="scheduleBatchPeople"></div>
-                        </fieldset>
-                        <p class="schedule-editor-message">This replaces each selected person’s shift for the chosen day.</p>
-                        <button id="scheduleBatchSave" class="btn secondary-btn small-btn" type="submit">Assign Shift</button>
-                        <p id="scheduleBatchStatus" class="schedule-editor-status" role="status"></p>
-                    </form>
-                </details>
+            <details id="weeklySchedulePanel" class="weekly-schedule-panel" hidden>
+                <summary>View full week</summary>
                 <div class="mobile-hint">On mobile, swipe this schedule left or right to edit each day.</div>
+                <div class="input-group weekly-schedule-search">
+                    <label for="scheduleEmployeeSearchInput">Search employee</label>
+                    <input type="search" id="scheduleEmployeeSearchInput" placeholder="Type employee name..." autocomplete="off">
+                </div>
                 <div class="table-responsive schedule-table-wrap mobile-scroll-box">
                     <table id="scheduleTable" class="responsive-table schedule-table">
                         <thead>
@@ -268,10 +235,9 @@
                                 <td colspan="8" class="loading-text">Select a branch to view schedules.</td>
                             </tr>
                         </tbody>
-                        <tbody id="scheduleDriverBody"></tbody>
                     </table>
                 </div>
-            </div>
+            </details>
         </section>
     </main>
 
@@ -302,6 +268,6 @@
         </div>
     </div>
 
-    <script type="module" src="admin-dashboard.js?v=weekly-scheduling-20261208"></script>
+    <script type="module" src="admin-dashboard.js?v=branch-day-schedule-20261208"></script>
 </body>
 </html>
