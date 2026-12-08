@@ -127,7 +127,8 @@ tbody tr:hover {
 }
 
 /* Inputs */
-select.table-select {
+select.table-select,
+.schedule-driver-input {
     padding: 10px 8px;
     border: 1px solid var(--input-border);
     border-radius: 8px;
@@ -139,7 +140,8 @@ select.table-select {
     min-width: 110px;
 }
 
-select.table-select:focus {
+select.table-select:focus,
+.schedule-driver-input:focus {
     outline: none;
     border-color: var(--coffee-medium);
     box-shadow: 0 0 0 2px rgba(139, 94, 52, 0.2);
@@ -1358,6 +1360,16 @@ select.table-select {
 
 .schedule-cell-controls .table-select {
     min-width: 142px;
+}
+
+.schedule-driver-input {
+    min-width: 132px;
+    min-height: 44px;
+    cursor: text;
+}
+
+.schedule-driver-input:disabled {
+    cursor: wait;
 }
 
 .work-area-select {

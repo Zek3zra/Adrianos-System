@@ -4,6 +4,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const ORDERS_TABLE_NAME = 'daily_product_orders';
     const DAILY_EXPENSES_TABLE_NAME = 'daily_expenses';
     const CASH_ADVANCES_TABLE_NAME = 'weekly_cash_advances';
+    const SCHEDULE_DRIVERS_TABLE = 'branch_schedule_drivers';
     const MULTIPLE_BRANCH_ASSIGNMENT = 'multiple-branch';
     const PH_TIMEZONE = 'Asia/Manila';
     // ADMIN PAGE PROTECTION
@@ -25,6 +26,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const usersTableBody = document.getElementById('usersTableBody');
     const scheduleBranchSelect = document.getElementById('scheduleBranchSelect');
     const scheduleTableBody = document.getElementById('scheduleTableBody');
+    const scheduleDriverBody = document.getElementById('scheduleDriverBody');
     const exportPdfBtn = document.getElementById('exportPdfBtn');
     const exportStaffBtn = document.getElementById('exportStaffBtn');
     const profileModal = document.getElementById('profileModal');
@@ -48,6 +50,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     let scheduleLoadVersion = 0;
     let adminExpenseSummaryRows = [];
     let adminCashAdvanceSummaryRows = [];
+    const pendingDriverSaves = new Set();
     const daysOfWeek = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
     const coffeeDark = [44, 30, 22];
@@ -74,7 +77,9 @@ document.addEventListener('DOMContentLoaded', async () => {
 
         if (scheduleEmployeeSearchInput) {
             scheduleEmployeeSearchInput.addEventListener('input', () => {
-                renderScheduleTable(currentScheduleEmployees, currentScheduleRows, currentScheduleBranchId);
+                if (currentScheduleBranchId && currentScheduleBranchId === scheduleBranchSelect.value) {
+                    renderScheduleTable(currentScheduleEmployees, currentScheduleRows, currentScheduleBranchId);
+                }
             });
         }
     }
@@ -146,6 +151,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     function isMainStoreBranch(branchId) {
         const branchName = getBranchName(branchId).toLowerCase();
         return branchName.includes('main store') || branchName === 'main' || branchName.includes('main branch');
+    }
+
+    function usesWholeDaySchedule(branchId) {
+        return branchesList.find(branch => branch.id === branchId)?.whole_day_schedule === true;
     }
 
     function normalizeWorkArea(value) {
@@ -490,6 +499,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     async function reloadSchedule() {
         const branchId = scheduleBranchSelect.value;
         const loadVersion = ++scheduleLoadVersion;
+        scheduleDriverBody.replaceChildren();
 
         if (!branchId) {
             currentScheduleEmployees = [];
@@ -506,25 +516,21 @@ document.addEventListener('DOMContentLoaded', async () => {
             const employees = usersList.filter(user => user.role !== 'admin' &&
                 (user.branch_id === branchId || hasMultipleBranchAssignment(user)));
 
-            if (employees.length === 0) {
-                currentScheduleEmployees = [];
-                currentScheduleRows = [];
-                currentScheduleBranchId = branchId;
-                if (scheduleCountText) scheduleCountText.textContent = '0 employees';
-                scheduleTableBody.innerHTML = '<tr><td colspan="8" class="loading-text">No employees assigned to this branch yet.</td></tr>';
-                return;
-            }
-
-            const { data: existingSchedules, error: schedError } = await supabase
-                .from('schedules')
-                .select('employee_id, branch_id, day_of_week, shift_type, work_area')
-                .in('employee_id', employees.map(employee => employee.id));
+            const wholeDayOnly = usesWholeDaySchedule(branchId);
+            const [scheduleResult, driverResult] = await Promise.all([
+                employees.length ? supabase
+                    .from('schedules')
+                    .select('employee_id, branch_id, day_of_week, shift_type, work_area')
+                    .in('employee_id', employees.map(employee => employee.id)) : { data: [] },
+                loadScheduleDrivers(wholeDayOnly ? [branchId] : [])
+            ]);
 
             if (loadVersion !== scheduleLoadVersion) return;
-            if (schedError) throw schedError;
+            if (wholeDayOnly) renderScheduleDrivers(branchId, driverResult);
+            if (scheduleResult.error) throw scheduleResult.error;
 
             currentScheduleEmployees = sortEmployees(employees);
-            currentScheduleRows = existingSchedules || [];
+            currentScheduleRows = scheduleResult.data || [];
             currentScheduleBranchId = branchId;
             renderScheduleTable(currentScheduleEmployees, currentScheduleRows, currentScheduleBranchId);
         } catch (error) {
@@ -532,6 +538,80 @@ document.addEventListener('DOMContentLoaded', async () => {
             console.error('Schedule loading failed:', JSON.stringify(error, null, 2));
             scheduleTableBody.innerHTML = '<tr><td colspan="8" class="loading-text error-text">Error loading schedule matrix.</td></tr>';
         }
+    }
+
+    async function loadScheduleDrivers(branchIds) {
+        if (!branchIds.length) return { data: [] };
+        await Promise.allSettled(pendingDriverSaves);
+        return supabase
+            .from(SCHEDULE_DRIVERS_TABLE)
+            .select('branch_id, day_of_week, driver_name')
+            .in('branch_id', branchIds);
+    }
+
+    function renderScheduleDrivers(branchId, { data, error }) {
+        if (error) {
+            console.error('Driver assignments failed to load:', error);
+            scheduleDriverBody.innerHTML = '<tr><td colspan="8" class="loading-text error-text">Could not load driver assignments. Reselect the branch to try again.</td></tr>';
+            return;
+        }
+
+        const driverNames = new Map((data || []).map(row => [row.day_of_week, row.driver_name]));
+        const row = scheduleDriverBody.insertRow();
+        row.insertCell().innerHTML = '<strong>Driver</strong>';
+
+        daysOfWeek.forEach(day => {
+            let savedName = driverNames.get(day) || '';
+            const input = document.createElement('input');
+            input.type = 'text';
+            input.className = 'schedule-driver-input';
+            input.maxLength = 120;
+            input.autocomplete = 'off';
+            input.placeholder = 'Driver name';
+            input.setAttribute('aria-label', `${day} driver name`);
+            input.value = savedName;
+
+            input.addEventListener('keydown', event => {
+                if (event.key === 'Enter' && !event.isComposing) {
+                    event.preventDefault();
+                    input.blur();
+                }
+            });
+
+            input.addEventListener('change', async () => {
+                const name = input.value.trim();
+                input.value = name;
+                if (name === savedName) return;
+
+                input.disabled = true;
+                const save = saveScheduleDriver(branchId, day, name);
+                pendingDriverSaves.add(save);
+                try {
+                    await save;
+                    savedName = name;
+                } catch (error) {
+                    console.error('Driver assignment failed to save:', error);
+                    input.value = savedName;
+                    alert('Could not save the driver name. Please try again.');
+                } finally {
+                    pendingDriverSaves.delete(save);
+                    input.disabled = false;
+                }
+            });
+
+            row.insertCell().appendChild(input);
+        });
+    }
+
+    async function saveScheduleDriver(branchId, day, name) {
+        const table = supabase.from(SCHEDULE_DRIVERS_TABLE);
+        const { error } = await (name ? table.upsert({
+            branch_id: branchId,
+            day_of_week: day,
+            driver_name: name
+        }, { onConflict: 'branch_id,day_of_week' }) : table.delete().eq('branch_id', branchId).eq('day_of_week', day));
+
+        if (error) throw error;
     }
 
     function renderScheduleTable(employees, existingSchedules, branchId) {
@@ -543,6 +623,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             return !searchValue || text.includes(searchValue);
         });
         const mainStoreSelected = isMainStoreBranch(branchId);
+        const wholeDayOnly = usesWholeDaySchedule(branchId);
+        const shiftOptions = [
+            ...(wholeDayOnly ? [] : [['opening', 'Opening'], ['mid', 'Mid (10 AM)'], ['closing', 'Closing']]),
+            ['whole_day', wholeDayOnly ? 'Whole Day' : 'Opening to Closing'],
+            ['day_off', 'Day Off']
+        ];
 
         if (scheduleCountText) {
             scheduleCountText.textContent = branchId
@@ -551,7 +637,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
 
         if (!visibleEmployees.length) {
-            scheduleTableBody.innerHTML = '<tr><td colspan="8" class="loading-text">No employee found for this schedule search.</td></tr>';
+            const message = employees.length ? 'No employee found for this schedule search.' : 'No employees assigned to this branch yet.';
+            scheduleTableBody.innerHTML = `<tr><td colspan="8" class="loading-text">${message}</td></tr>`;
             return;
         }
 
@@ -577,11 +664,7 @@ document.addEventListener('DOMContentLoaded', async () => {
                         <div class="schedule-cell-controls">
                             <select class="table-select shift-select" data-emp-id="${escapeHTML(employee.id)}" data-day="${escapeHTML(day)}">
                                 <option value="" ${shiftValue === '' ? 'selected' : ''}>${escapeHTML(emptyShiftLabel)}</option>
-                                <option value="opening" ${shiftValue === 'opening' ? 'selected' : ''}>Opening</option>
-                                <option value="mid" ${shiftValue === 'mid' || shiftValue === 'mid_shift' ? 'selected' : ''}>Mid (10 AM)</option>
-                                <option value="closing" ${shiftValue === 'closing' ? 'selected' : ''}>Closing</option>
-                                <option value="whole_day" ${shiftValue === 'whole_day' || shiftValue === 'opening_to_closing' ? 'selected' : ''}>Opening to Closing</option>
-                                <option value="day_off" ${shiftValue === 'day_off' ? 'selected' : ''}>Day Off</option>
+                                ${shiftOptions.map(([value, label]) => `<option value="${value}" ${shiftValue === value ? 'selected' : ''}>${label}</option>`).join('')}
                             </select>
                             ${mainStoreSelected ? `
                                 <select class="table-select work-area-select" data-emp-id="${escapeHTML(employee.id)}" data-day="${escapeHTML(day)}" ${workAreaDisabled ? 'disabled' : ''}>
@@ -1501,15 +1584,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         showPdfLoading('Generating Schedule PDF...', 'Creating a clean A4 landscape schedule document.');
 
         try {
-            const { data: allSchedules, error } = await supabase
-                .from('schedules')
-                .select('*');
+            const driverBranches = branchesList.filter(branch => branch.whole_day_schedule);
+            const [scheduleResult, driverResult] = await Promise.all([
+                supabase.from('schedules').select('*'),
+                loadScheduleDrivers(driverBranches.map(branch => branch.id))
+            ]);
 
-            if (error) throw error;
+            if (scheduleResult.error) throw scheduleResult.error;
+            if (driverResult.error) throw driverResult.error;
 
-            const schedules = allSchedules || [];
+            const schedules = scheduleResult.data || [];
+            const drivers = driverResult.data || [];
             const body = [];
-            let hasExportData = false;
 
             branchesList.forEach(branch => {
                 const scheduledEmployees = new Set(schedules
@@ -1522,8 +1608,6 @@ document.addEventListener('DOMContentLoaded', async () => {
                 );
 
                 if (branchEmployees.length === 0) return;
-
-                hasExportData = true;
 
                 body.push([
                     {
@@ -1548,20 +1632,20 @@ document.addEventListener('DOMContentLoaded', async () => {
                 });
             });
 
-            if (!hasExportData) {
-                alert('No staff with branch assignment available to export.');
+            if (!body.length && !drivers.length) {
+                alert('No staff or driver assignments available to export.');
                 return;
             }
 
             const { jsPDF } = window.jspdf;
             const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
-            doc.autoTable({
+            const staffTable = {
                 head: [['Employee', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']],
                 body,
                 startY: 34,
                 margin: { top: 34, right: 12, bottom: 16, left: 12 },
-                tableWidth: 'auto',
+                tableWidth: 'wrap',
                 theme: 'grid',
                 rowPageBreak: 'avoid',
                 pageBreak: 'auto',
@@ -1626,7 +1710,29 @@ document.addEventListener('DOMContentLoaded', async () => {
                 didDrawPage() {
                     drawPdfHeader(doc, 'MASTER WEEKLY SCHEDULE', 'Adrianos Coffee & Food Portal - Shifts and Main Store Kitchen/Bar Assignments');
                 }
-            });
+            };
+
+            if (body.length) doc.autoTable(staffTable);
+
+            if (driverBranches.length) {
+                const driverRows = driverBranches.map(branch => {
+                    const driverNames = new Map(drivers.filter(driver => driver.branch_id === branch.id)
+                        .map(driver => [driver.day_of_week, driver.driver_name]));
+                    return [branch.name, ...daysOfWeek.map(day => driverNames.get(day) || '-')];
+                });
+
+                doc.autoTable({
+                    ...staffTable,
+                    head: [
+                        [{ content: 'Driver Assignments', colSpan: 8, styles: { fillColor: coffeeMedium, halign: 'left' } }],
+                        ['Branch', ...daysOfWeek]
+                    ],
+                    body: driverRows,
+                    startY: body.length ? doc.lastAutoTable.finalY + 8 : 34,
+                    pageBreak: 'avoid',
+                    didParseCell: undefined
+                });
+            }
 
             addPdfPageNumbers(doc);
             doc.save(`Adrianos_Master_Schedules_${formatDateForFile()}.pdf`);
