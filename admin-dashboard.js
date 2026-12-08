@@ -1151,16 +1151,36 @@ document.addEventListener('DOMContentLoaded', async () => {
         return '-';
     }
 
-    function getScheduleValue(allSchedules, employee, branch, day) {
-        const row = allSchedules.find(schedule => {
-            return schedule.employee_id === employee.id &&
-                schedule.branch_id === branch.id &&
-                schedule.day_of_week === day;
-        });
+    function indexStaffSchedules(schedules) {
+        const weeks = new Map();
+        for (const row of schedules) {
+            if (!row.employee_id || !daysOfWeek.includes(row.day_of_week)) continue;
+            const shift = shiftLabel(getBranchShiftType(row.branch_id, row.shift_type));
+            if (shift === '-' || (!row.branch_id && shift !== 'DAY OFF')) continue;
 
-        const shift = shiftLabel(getBranchShiftType(branch.id, row?.shift_type));
-        const area = isMainStoreBranch(branch.id) ? workAreaLabel(row?.work_area) : '';
-        return area && shift !== 'DAY OFF' && shift !== '-' ? `${shift}\n${area}` : shift;
+            if (!weeks.has(row.employee_id)) weeks.set(row.employee_id, new Map());
+            weeks.get(row.employee_id).set(row.day_of_week, { ...row, shift });
+        }
+        return weeks;
+    }
+
+    function getScheduleBranchLabel(branchId) {
+        const branchName = getBranchName(branchId);
+        const key = branchName.toLowerCase().replace(/['’]/g, '').trim();
+        if (key === 'pontevedra') return 'PONTE';
+        if (key === 'peoples park' || key === 'boulevard') return 'BOULE';
+        return branchName;
+    }
+
+    function getScheduleValue(row, branch) {
+        if (!row) return '-';
+        if (row.branch_id !== branch.id) {
+            if (!isMainStoreBranch(branch.id)) return '-';
+            return row.shift === 'DAY OFF' ? 'DAY OFF' : getScheduleBranchLabel(row.branch_id);
+        }
+
+        const area = isMainStoreBranch(branch.id) ? workAreaLabel(row.work_area) : '';
+        return area && row.shift !== 'DAY OFF' ? `${row.shift}\n${area}` : row.shift;
     }
 
     function initProductOrdersReport() {
@@ -1731,18 +1751,18 @@ document.addEventListener('DOMContentLoaded', async () => {
             if (scheduleResult.error) throw scheduleResult.error;
             if (driverResult.error) throw driverResult.error;
 
-            const schedules = scheduleResult.data || [];
+            const weeks = indexStaffSchedules(scheduleResult.data || []);
+            const completeStaff = sortEmployees(usersList.filter(user =>
+                user.role !== 'admin' && daysOfWeek.every(day => weeks.get(user.id)?.has(day))
+            ));
             const drivers = driverResult.data || [];
             const body = [];
 
             branchesList.forEach(branch => {
-                const scheduledEmployees = new Set(schedules
-                    .filter(schedule => schedule.branch_id === branch.id)
-                    .map(schedule => schedule.employee_id));
-                const branchEmployees = sortEmployees(
-                    usersList.filter(user => user.role !== 'admin' && (hasMultipleBranchAssignment(user)
-                        ? scheduledEmployees.has(user.id)
-                        : user.branch_id === branch.id))
+                const branchEmployees = completeStaff.filter(user =>
+                    hasMultipleBranchAssignment(user)
+                        ? [...weeks.get(user.id).values()].some(row => row.branch_id === branch.id)
+                        : user.branch_id === branch.id
                 );
 
                 if (branchEmployees.length === 0) return;
@@ -1763,15 +1783,16 @@ document.addEventListener('DOMContentLoaded', async () => {
                 ]);
 
                 branchEmployees.forEach(employee => {
+                    const week = weeks.get(employee.id);
                     body.push([
                         `${plainText(employee.full_name)}\n${getRoleLabel(employee.role)}`,
-                        ...daysOfWeek.map(day => getScheduleValue(schedules, employee, branch, day))
+                        ...daysOfWeek.map(day => getScheduleValue(week.get(day), branch))
                     ]);
                 });
             });
 
             if (!body.length && !drivers.length) {
-                alert('No staff or driver assignments available to export.');
+                alert('No complete staff schedules or driver assignments are available to export.');
                 return;
             }
 
@@ -1839,6 +1860,9 @@ document.addEventListener('DOMContentLoaded', async () => {
                         } else if (value === 'DAY OFF') {
                             data.cell.styles.textColor = [100, 100, 100];
                             data.cell.styles.fillColor = [244, 244, 244];
+                        } else if (value === 'PONTE' || value === 'BOULE') {
+                            data.cell.styles.textColor = [79, 71, 111];
+                            data.cell.styles.fillColor = [239, 235, 246];
                         } else if (value === '-') {
                             data.cell.styles.textColor = [160, 160, 160];
                             data.cell.styles.fontStyle = 'normal';
@@ -1846,7 +1870,8 @@ document.addEventListener('DOMContentLoaded', async () => {
                     }
                 },
                 didDrawPage() {
-                    drawPdfHeader(doc, 'MASTER WEEKLY SCHEDULE', 'Adrianos Coffee & Food Portal - Shifts and Main Store Kitchen/Bar Assignments');
+                    drawPdfHeader(doc, 'MASTER WEEKLY SCHEDULE',
+                        "Adrianos Coffee & Food Portal   |   PONTE = Pontevedra   |   BOULE = People's Park (Boulevard)");
                 }
             };
 
