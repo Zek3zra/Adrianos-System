@@ -33,6 +33,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const scheduleTableBody = document.getElementById('scheduleTableBody');
     const exportPdfBtn = document.getElementById('exportPdfBtn');
     const exportStaffBtn = document.getElementById('exportStaffBtn');
+    const branchDutyExports = [
+        { name: 'Pontevedra', code: 'PONTE', button: document.getElementById('exportPonteDutyPdfBtn') },
+        { name: 'Boulevard', code: 'BOULE', button: document.getElementById('exportBoulevardDutyPdfBtn') }
+    ];
+    const pdfExportButtons = [exportPdfBtn, exportStaffBtn, ...branchDutyExports.map(({ button }) => button)];
     const profileModal = document.getElementById('profileModal');
     const closeModalBtn = document.getElementById('closeModalBtn');
     const pdfLoadingOverlay = document.getElementById('pdfLoadingOverlay');
@@ -265,15 +270,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         pdfLoadingTitle.textContent = title;
         pdfLoadingMessage.textContent = message;
         pdfLoadingOverlay.style.display = 'flex';
-        exportPdfBtn.disabled = true;
-        exportStaffBtn.disabled = true;
+        pdfExportButtons.forEach(button => { button.disabled = true; });
 
     }
 
     function hidePdfLoading() {
         pdfLoadingOverlay.style.display = 'none';
-        exportPdfBtn.disabled = false;
-        exportStaffBtn.disabled = false;
+        pdfExportButtons.forEach(button => { button.disabled = false; });
 
     }
 
@@ -1907,6 +1910,84 @@ document.addEventListener('DOMContentLoaded', async () => {
         }
     }
 
+    async function exportBranchDutyPdf({ name, code }) {
+        if (!ensurePdfLibraryReady()) return;
+
+        showPdfLoading('Generating Branch Duty PDF...', `Loading the ${name} duty assignments.`);
+        try {
+            await Promise.allSettled(pendingScheduleSaves);
+            const branch = branchesList.find(item => getScheduleBranchLabel(item.id) === code);
+            if (!branch) throw new Error(`Branch not available: ${name}`);
+
+            const { data, error } = await supabase.from('schedules')
+                .select('employee_id, day_of_week, shift_type')
+                .eq('branch_id', branch.id);
+            if (error) throw error;
+
+            const staffNames = new Map(usersList.filter(user => user.role !== 'admin').map(user =>
+                [user.id, plainText(user.full_name, '')]
+            ));
+            const namesByDay = daysOfWeek.map(day => (data || [])
+                .filter(row => row.day_of_week === day &&
+                    ['opening', 'mid', 'closing', 'whole_day'].includes(getBranchShiftType(branch.id, row.shift_type)))
+                .map(row => staffNames.get(row.employee_id))
+                .filter(Boolean)
+                .sort((a, b) => a.localeCompare(b))
+                .slice(0, 2)
+                .map(fullName => fullName.split(/\s+/)[0]));
+            const body = [
+                [
+                    {
+                        content: name,
+                        rowSpan: 2,
+                        styles: { fillColor: [242, 235, 226], fontStyle: 'bold', halign: 'left' }
+                    },
+                    ...namesByDay.map(names => names[0] || '-')
+                ],
+                namesByDay.map(names => names[1] || '-')
+            ];
+
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+            const dayColumns = Object.fromEntries(daysOfWeek.map((_, index) => [index + 1, { cellWidth: 33 }]));
+            doc.autoTable({
+                head: [['Branch', ...weekdayNames]],
+                body,
+                startY: 34,
+                margin: { top: 34, right: 12, bottom: 16, left: 12 },
+                tableWidth: 'wrap',
+                theme: 'grid',
+                rowPageBreak: 'avoid',
+                styles: {
+                    font: 'helvetica',
+                    fontSize: 8.5,
+                    cellPadding: 2.5,
+                    minCellHeight: 11,
+                    overflow: 'linebreak',
+                    halign: 'center',
+                    valign: 'middle',
+                    textColor: textGray,
+                    lineColor: border,
+                    lineWidth: 0.15
+                },
+                headStyles: { fillColor: coffeeDark, textColor: 255, fontStyle: 'bold' },
+                columnStyles: { 0: { cellWidth: 42 }, ...dayColumns },
+                alternateRowStyles: { fillColor: [250, 249, 246] },
+                didDrawPage() {
+                    drawPdfHeader(doc, `${name.toUpperCase()} DUTY SCHEDULE`, 'Adrianos Coffee & Food Portal');
+                }
+            });
+
+            addPdfPageNumbers(doc);
+            doc.save(`Adrianos_${name}_Duty_${formatDateForFile()}.pdf`);
+        } catch (error) {
+            console.error('Branch duty PDF export failed:', error);
+            alert('Could not export the branch duty schedule. Please try again.');
+        } finally {
+            hidePdfLoading();
+        }
+    }
+
     function truncateTextForPdf(doc, text, maxWidth) {
         const clean = plainText(text).replace(/\s+/g, ' ');
 
@@ -2461,6 +2542,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
 
     exportPdfBtn.addEventListener('click', exportMasterSchedulePdf);
+    branchDutyExports.forEach(report => report.button.addEventListener('click', () => exportBranchDutyPdf(report)));
     exportStaffBtn.addEventListener('click', exportStaffDirectoryPdf);
 
     logoutBtn.addEventListener('click', () => {
